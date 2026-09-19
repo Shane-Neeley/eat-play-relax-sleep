@@ -120,3 +120,19 @@ behavioral evidence exists.
 - [BioME](https://arxiv.org/abs/2602.09970), a resource-efficient 2026 bioacoustic foundation-model candidate
 - [Project CETI research](https://www.projectceti.org/research/index)
 - [2027 communication and song roadmap](ANIMAL_COMMUNICATION_ROADMAP_2027.md)
+
+## September 7 addendum: structural interpretations
+
+The [BSF paper trail and animal-audio bridge](research/structural-interpretation-20260907.md)
+adds a useful question: does a call family contain continuous variation that
+one label or one feature direction misses? The linked social post concerns
+vision-model activations. Applying that method to animal audio is untested here.
+Keep acoustic measurements, model geometry, biological interpretation and
+composition separate within the evidence ladder above. Later BSF scrutiny also
+makes seed stability and feature splitting explicit evaluation concerns.
+
+For production use, [structure studies](STRUCTURE_STUDIES.md) now turn the
+research question into an existing-format experiment: name a sonic goal,
+choose an event/phrase/texture, separate preserved relationships from allowed
+variation, and compare actual renders. Authored-score structure is immediately
+usable; animal-derived structure still requires a reviewed source window.

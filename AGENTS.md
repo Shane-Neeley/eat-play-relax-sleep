@@ -45,13 +45,31 @@ on-demand production; use deeper modules when they serve the actual song.
 
 ## Preserve sources and truthful evidence
 
+- Every animal-themed EPRS song must include real, credited animal audio from
+  iNaturalist or another documented recording source. A title, picture, species
+  label or synthetic imitation does not satisfy this requirement. New producer
+  concepts must explicitly declare `animal_audio.required`; set it true for any
+  animal song. Do not route around this by declaring false.
+- For documented recordings, source attribution establishes the stated identity;
+  waveform and spectral review can guide boundaries, levels and structure.
+  Classifiers are optional corroboration, not a mandatory blocker or species
+  proof. Record the actual review method and do not claim human listening from
+  a waveform. Preserve uncertainty where source documentation is insufficient.
+
+- Unresolved species, call-window, or other perceptual identity questions are
+  release warnings: disclose the uncertainty in public metadata and continue
+  when rights, privacy, media, platform, authentication and policy checks pass.
+  Do not turn missing human audition into an automatic hold.
+
 - Never edit, normalize, rename, delete or overwrite raw recordings. Transform
   copies into selected audio, stems, mixes, masters or video; FINAL is not scratch.
 - Keep source licenses, attribution, participant consent and private references
   explicit. Public accessibility does not establish reuse permission.
-- Animal sounds need verified audible source windows before species-specific
-  claims. If identity is unverified, preserve reference-only status; illustrations
-  and explicitly synthesized gestures are separate creative options.
+- Animal sources need documented identity and exact reviewed raw windows. Name
+  whether review used source documents, waveform/spectral inspection, a model
+  or listening; none may impersonate another. Insufficiently documented sources
+  remain reference-only. Illustrations and synthesis can accompany real animal
+  audio but cannot substitute for it in an animal song.
 - Do not claim human listening, viewing or approval from measurements or code.
   Label agent score review, model listening, decoding and frame sampling exactly.
 - Current user authorization can cover autonomous production and a public test;

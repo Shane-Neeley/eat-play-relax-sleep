@@ -94,6 +94,40 @@ def _hit(kind: str, duration: float, rng: random.Random, frequency: float | None
             out[index] = body * attack * math.exp(-t * decay_rate) * _envelope(
                 t, duration, attack=0.009, release=min(0.12, duration * 0.45)
             ) * 0.72
+        elif kind in {"sub", "warm", "glass", "lead", "air", "bell", "pad"}:
+            # JEV's second conductor can choose a tone family as well as a
+            # note. These are intentionally small additive instruments so the
+            # dependency-free renderer stays deterministic and inspectable.
+            freq = frequency or 220.0
+            phase += 2 * math.pi * freq / SAMPLE_RATE
+            if kind == "sub":
+                waveform = math.sin(phase) * 0.94 + math.sin(2 * phase) * 0.06
+                envelope = _envelope(t, duration, attack=0.025, release=min(0.22, duration * 0.45))
+                out[index] = waveform * envelope * math.exp(-t * 0.55)
+            elif kind in {"warm", "pad"}:
+                detune = 0.004 if kind == "warm" else 0.009
+                wobble = math.sin(2 * math.pi * 4.6 * t) * (0.006 if kind == "pad" else 0.002)
+                left_phase = phase * (1.0 - detune + wobble)
+                right_phase = phase * (1.0 + detune - wobble)
+                waveform = math.sin(left_phase) * 0.46 + math.sin(right_phase) * 0.42 + math.sin(2 * phase) * 0.12
+                envelope = _envelope(t, duration, attack=0.08, release=min(0.45, duration * 0.55))
+                out[index] = waveform * envelope * math.exp(-t * (0.48 if kind == "pad" else 0.85))
+            elif kind in {"glass", "bell"}:
+                waveform = (
+                    math.sin(phase) * 0.62
+                    + math.sin(2.01 * phase + 0.2) * 0.24
+                    + math.sin(3.97 * phase + 0.41) * 0.10
+                    + math.sin(6.21 * phase) * 0.04
+                )
+                out[index] = waveform * _envelope(t, duration, attack=0.002, release=min(0.35, duration * 0.6)) * math.exp(-t * (2.8 if kind == "bell" else 1.7))
+            elif kind == "lead":
+                vibrato = math.sin(2 * math.pi * 5.1 * t) * 0.012
+                lead_phase = phase * (1.0 + vibrato)
+                waveform = math.sin(lead_phase) * 0.78 + math.sin(2 * lead_phase) * 0.16 + math.sin(3 * lead_phase) * 0.06
+                out[index] = waveform * _envelope(t, duration, attack=0.012, release=min(0.18, duration * 0.35)) * math.exp(-t * 0.92)
+            else:  # air
+                waveform = math.sin(phase) * 0.72 + math.sin(2 * phase) * 0.18 + math.sin(4 * phase) * 0.10
+                out[index] = waveform * _envelope(t, duration, attack=0.12, release=min(0.60, duration * 0.65)) * math.exp(-t * 0.42)
         else:
             freq = frequency or 110.0
             phase += 2 * math.pi * freq / SAMPLE_RATE

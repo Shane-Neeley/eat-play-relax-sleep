@@ -1,0 +1,21 @@
+{
+  "schema": "eprs.experiment/v2",
+  "status": "planned",
+  "hypothesis": "",
+  "seed": 1,
+  "inputs": {},
+  "parameters": {
+    "sonic_goal": "",
+    "structure_origin": "authored-score | reviewed-recording | model-observation",
+    "unit": "event | phrase | sequence | texture",
+    "preserve": [],
+    "vary": [],
+    "baseline": null,
+    "comparison_controls": [],
+    "review_method": null
+  },
+  "results": [],
+  "listening_notes": [],
+  "decision": null,
+  "next_experiment": null
+}

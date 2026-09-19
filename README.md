@@ -53,6 +53,7 @@ workflow too. Song-specific lessons belong in each song's ignored
 | Understand the architecture and boundaries | [Architecture](docs/ARCHITECTURE.md) |
 | Inspect requests, plans, and work queues | [Agent work](docs/AGENT_WORK.md) · [Production requests](docs/PRODUCTION_REQUESTS.md) |
 | Write or run BeatScript | [BeatScript](docs/BEATSCRIPT.md) |
+| Make bounded mid-roll musical decisions with Jev | [JEV conductor lane](docs/JEV.md) |
 | Use Sonic Pi | [Sonic Pi](docs/SONIC_PI.md) · [agent reference](.agents/skills/produce-music-locally/references/sonic-pi.md) |
 | Record, mix, make visuals, or deliver video | [Recording](docs/RECORDING.md) · [Mixing](docs/MIXING.md) · [Pedalboard effects](docs/PEDALBOARD.md) · [Visuals](docs/VISUALS.md) · [Video](docs/VIDEO.md) |
 | Prepare a public release | [Releases](docs/RELEASES.md) · [Publication](docs/PUBLICATION.md) |

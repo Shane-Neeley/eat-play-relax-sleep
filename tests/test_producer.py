@@ -7,15 +7,67 @@ import subprocess
 import wave
 import struct
 
-from eprs.producer import advance, catalog, compare, history, start, validate_vocals, validate_musical_review, package
+from eprs.producer import (
+    advance,
+    brief,
+    catalog,
+    compare,
+    decision_route,
+    history,
+    start,
+    validate_vocals,
+    validate_musical_review,
+    package,
+)
 from eprs.system import new_song, sha256, song_status
 
 
-CONCEPT = dict(engine="supercollider-nrt", composition="physical modeling",
+CONCEPT = dict(animal_audio={'required': False}, engine="supercollider-nrt", composition="physical modeling",
                groove="broken beat", sound_world="resonant wood", form="rondo", visual="illustrated ocean")
 
 
 class ProducerTests(unittest.TestCase):
+    def test_mid_roll_route_is_explicit_and_recorded(self):
+        route = decision_route({"decision_mode": "mid-roll"})
+        self.assertEqual(route["controller"], "jev")
+        self.assertIn("bounded", route["summary"])
+        self.assertIn("--decision-mode mid-roll", route["command"])
+        self.assertTrue(route["reason_codes"])
+        self.assertEqual(decision_route({})["mode"], "preplanned")
+        with self.assertRaisesRegex(ValueError, "decision_mode"):
+            decision_route({"decision_mode": "live-listening"})
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Mid Roll")
+            run = start(
+                root,
+                "mid-roll",
+                "producer",
+                str(song.relative_to(root)),
+                {**CONCEPT, "decision_mode": "mid-roll"},
+            )
+            self.assertEqual(run["decision_route"]["mode"], "mid-roll")
+            self.assertEqual(run["decision_route"]["controller"], "jev")
+
+    def test_brief_ranks_the_jev_lane_for_mid_roll_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "config").mkdir()
+            (root / "config" / "producer.json").write_text(json.dumps({
+                "schema": "eprs.producer-policy/v1",
+                "quality": {},
+                "lanes": [
+                    {"id": "preplanned-lane", "engine": "beat", "idea": "author first"},
+                    {"id": "jev-mid-roll", "engine": "jev", "decision_mode": "mid-roll", "idea": "respond locally"},
+                ],
+            }))
+            result = brief(root, "brief-mid-roll", decision_mode="mid-roll")
+            self.assertEqual(result["decision_mode"], "mid-roll")
+            self.assertEqual(result["candidate_lanes"][0]["id"], "jev-mid-roll")
+            self.assertTrue(result["candidate_lanes"][0]["selected_for_mode"])
+            self.assertEqual(result["decision_routes"]["mid-roll"]["controller"], "jev")
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
     def test_package_checks_soundtrack_and_preserves_actual_review_method(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -49,7 +101,7 @@ class ProducerTests(unittest.TestCase):
                 schema="eprs.musical-review/v1", intent="Test package", identity="Oscillator",
                 development="Fixture only", source_role="Original synthesis", delivery="Instrumental",
                 weakest_moment="Alternate frequency", revision_result="Changed to test frequency",
-                assessment_basis="Technical fixture, no listening", unresolved_release_blockers=[],
+                assessment_basis="Technical fixture, no listening", release_warnings=[],
                 candidates=[evidence(master), evidence(alternate)],
                 revision=dict(before=evidence(alternate), after=evidence(master)))
             target = song / "notes" / "review.json"
@@ -163,16 +215,18 @@ class ProducerTests(unittest.TestCase):
             review = {field: "Specific authored assessment" for field in (
                 "intent", "identity", "development", "source_role", "delivery",
                 "weakest_moment", "revision_result", "assessment_basis")}
-            review.update(schema="eprs.musical-review/v1", unresolved_release_blockers=[],
+            review.update(schema="eprs.musical-review/v1", release_warnings=[],
                           candidates=[item(a), item(b)], revision=dict(before=item(a), after=item(b)))
             assessment = dict(musical_review=review, master=item(b))
-            validate_musical_review(song, assessment)
+            self.assertEqual(validate_musical_review(song, assessment), [])
             with self.assertRaisesRegex(ValueError, "requires eprs"):
                 validate_musical_review(song, {})
-            review["unresolved_release_blockers"] = ["Vocal unintelligible"]
-            with self.assertRaisesRegex(ValueError, "blockers"):
+            review["release_warnings"] = ["Bird-call identity remains unverified"]
+            self.assertEqual(validate_musical_review(song, assessment), ["Bird-call identity remains unverified"])
+            review["release_warnings"] = [""]
+            with self.assertRaisesRegex(ValueError, "release_warnings"):
                 validate_musical_review(song, assessment)
-            review["unresolved_release_blockers"] = []
+            review["release_warnings"] = []
             review["candidates"] = [item(a), item(a)]
             with self.assertRaisesRegex(ValueError, "distinct"):
                 validate_musical_review(song, assessment)

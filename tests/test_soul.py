@@ -84,7 +84,7 @@ class SoulTests(unittest.TestCase):
             song = new_song(root / 'songs', 'Claim')
             (root / 'SOUL.md').write_text('Quiet confidence')
             (song / 'notes/musical-memory.md').write_text('Unreviewed hypothesis: bass rest.')
-            concept = dict(engine='test', composition='melodic', groove='4/4',
+            concept = dict(animal_audio={'required': False}, engine='test', composition='melodic', groove='4/4',
                            sound_world='wood', form='rondo', visual='still')
             record = start(root, 'soul', 'test', str(song.relative_to(root)), concept)
             (root / 'SOUL.md').write_text('Changed later')

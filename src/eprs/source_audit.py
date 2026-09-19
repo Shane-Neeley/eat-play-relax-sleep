@@ -8,8 +8,8 @@ concentration, low/mid-band energy, and noise indicators, then leaves species
 identity and call identity explicitly unverified for human listening.
 
 The scores are review aids, not a classifier and not evidence of animal
-communication.  A report can reject a source for lacking a plausible window,
-but it can never approve a window for publication by itself.
+communication. A report emits warnings when a plausible window is unclear; it
+can never approve or block publication by itself.
 """
 
 from __future__ import annotations
@@ -328,10 +328,10 @@ def audit_inaturalist_sound(
     decision = "review-required" if maximum_score >= MIN_REVIEW_SCORE else "reject"
     reasons = [
         "acoustic heuristics do not identify a species or confirm a call",
-        "human audition of the raw source is required before source-derived production",
+        "exact call identity remains unverified; disclose this as a release warning",
     ]
     if decision == "reject":
-        reasons.append("no window cleared the conservative call-likeness threshold")
+        reasons.append("no window cleared the conservative call-likeness threshold; treat the source as uncertain")
     return {
         "schema": SOURCE_AUDIT_SCHEMA,
         "created_at": utc_now(),
@@ -357,12 +357,14 @@ def audit_inaturalist_sound(
         },
         "candidate_regions": candidates,
         "reasons": reasons,
+        "release_warnings": reasons,
+        "release_action": "warn",
         "verification_contract": {
-            "required_before_source_use": [
+            "recommended_for_verified_source_identity": [
                 "listen to each bounded raw candidate at normal gain",
                 "record the exact window where the named animal call is audible",
                 "record what was heard and who performed the review",
-                "reject and replace the source if no call-bearing window is identifiable",
+                "replace the source if no call-bearing window is identifiable and the release would otherwise claim a verified call",
             ],
             "not_satisfied_by": [
                 "attack_count",

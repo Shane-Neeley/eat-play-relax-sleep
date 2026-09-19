@@ -45,6 +45,8 @@ from .interchange import prepare_daw_interchange, verify_daw_interchange
 from .inaturalist_audio import download_inaturalist_sound
 from .inaturalist_photo import download_inaturalist_photo
 from .inaturalist_study import study_inaturalist_sound
+from .jev import DECISION_MODES, JevClient, QUESTIONS as JEV_QUESTIONS, load_api_key, render_jev_song
+from .jev_json import render_json_song
 from .source_audit import (
     audit_inaturalist_sound,
     record_source_verification,
@@ -155,8 +157,61 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="eprs", description="Local-first code + music production system")
     root.add_argument("--version", action="version", version=__version__)
     commands = root.add_subparsers(dest="command", required=True)
+    from .library import configure_parser as configure_library_parser
+    configure_library_parser(commands.add_parser("library", help="Grow and search a local sound library"))
     from .producer import add_parser
     add_parser(commands)
+    jev = commands.add_parser(
+        "jev",
+        help="Use TypeSafe Jev for bounded musical decisions and EPRS rendering",
+    )
+    jev_commands = jev.add_subparsers(dest="jev_command", required=True)
+    jev_decide = jev_commands.add_parser(
+        "decide",
+        help="Evaluate one JSON musical state with the three EPRS conductor questions",
+    )
+    jev_decide.add_argument("--state", help="JSON object to evaluate")
+    jev_decide.add_argument("--state-file", help="Read the JSON object from a file")
+    jev_decide.add_argument("--key-file", help="Explicit file containing the JEV key")
+    jev_decide.add_argument("--model", default="jev-latest")
+    jev_render = jev_commands.add_parser(
+        "render",
+        help="Run a JEV conductor clock and render a local BeatScript candidate",
+    )
+    jev_render.add_argument("song", help="EPRS song workspace")
+    jev_render.add_argument("--key-file", help="Explicit file containing the JEV key")
+    jev_render.add_argument("--animal-sample", help="Song-relative documented WAV used as a musical gesture")
+    jev_render.add_argument("--title", default="Jev Chooses the Wild Pulse")
+    jev_render.add_argument("--tempo", type=float, default=108.0)
+    jev_render.add_argument("--bars", type=int, default=24)
+    jev_render.add_argument("--decision-hz", type=float, default=1.0)
+    jev_render.add_argument("--seed", type=int, default=24045)
+    jev_render.add_argument("--model", default="jev-latest")
+    jev_render.add_argument(
+        "--decision-mode", choices=DECISION_MODES, default="mid-roll",
+        help="Decision contract; mid-roll uses the immediately preceding encoded state",
+    )
+    jev_render.add_argument("--offline", action="store_true", help="Use the deterministic local fallback without network calls")
+    jev_json_render = jev_commands.add_parser(
+        "json-render",
+        help="Run a high-rate JEV JSON conductor for notes, tones, lyric cells, voices, and beats",
+    )
+    jev_json_render.add_argument("song", help="EPRS song workspace")
+    jev_json_render.add_argument("--key-file", help="Explicit file containing the JEV key")
+    jev_json_render.add_argument("--title", default="JEV Writes the JSON Garden")
+    jev_json_render.add_argument("--tempo", type=float, default=100.0)
+    jev_json_render.add_argument("--bars", type=int, default=16)
+    jev_json_render.add_argument("--decision-hz", type=float, default=2.0)
+    jev_json_render.add_argument("--seed", type=int, default=20260919)
+    jev_json_render.add_argument("--model", default="jev-latest")
+    jev_json_render.add_argument(
+        "--decision-mode", choices=DECISION_MODES, default="mid-roll",
+        help="Decision contract; mid-roll uses the immediately preceding encoded state",
+    )
+    jev_json_render.add_argument("--voice-a-dir", default="audio/voices/voice-a")
+    jev_json_render.add_argument("--voice-b-dir", default="audio/voices/voice-b")
+    jev_json_render.add_argument("--animal-sample", help="Optional song-relative documented WAV used as a source gesture")
+    jev_json_render.add_argument("--offline", action="store_true", help="Use the deterministic local fallback without network calls")
     doctor_cmd = commands.add_parser("doctor", help="Inspect required and optional creative tools")
     doctor_cmd.add_argument(
         "--strict",
@@ -544,6 +599,7 @@ def parser() -> argparse.ArgumentParser:
     inaturalist_sound.add_argument("--sound-id", type=int, help="Required when the observation has multiple sounds")
     inaturalist_sound.add_argument("--note", default="")
     inaturalist_sound.add_argument("--user-agent", default=None)
+    inaturalist_sound.add_argument("--library-root", type=Path, help="Also add the frozen sound to this project's shared library")
     inaturalist_photo = inaturalist_commands.add_parser(
         "photo",
         help="Download one reusable observation photo with license and attribution evidence",
@@ -1378,9 +1434,59 @@ def parser() -> argparse.ArgumentParser:
 def _run_main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        if args.command == "produce":
+        if args.command == "library":
+            from .library import run as run_library
+            result = run_library(args)
+            print(json.dumps(result, indent=2))
+            if isinstance(result, dict) and result.get("errors"):
+                return 2
+        elif args.command == "produce":
             from .producer import run
             print(json.dumps(run(args), indent=2))
+        elif args.command == "jev":
+            if args.jev_command == "decide":
+                if bool(args.state) == bool(args.state_file):
+                    raise ValueError("pass exactly one of --state or --state-file")
+                raw_state = args.state if args.state is not None else Path(args.state_file).read_text(encoding="utf-8")
+                try:
+                    state = json.loads(raw_state)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"invalid JEV state JSON: {exc.msg}") from exc
+                if not isinstance(state, dict):
+                    raise ValueError("JEV state must be a JSON object")
+                key, key_source = load_api_key(args.key_file)
+                response = JevClient(api_key=key, model=args.model).system_one(state, JEV_QUESTIONS)
+                print(json.dumps({"key_source": key_source, "response": response}, indent=2))
+            elif args.jev_command == "render":
+                print(json.dumps(render_jev_song(
+                    args.song,
+                    key_file=args.key_file,
+                    animal_sample=args.animal_sample,
+                    title=args.title,
+                    tempo=args.tempo,
+                    bars=args.bars,
+                    decision_hz=args.decision_hz,
+                    seed=args.seed,
+                    offline=args.offline,
+                    model=args.model,
+                    decision_mode=args.decision_mode,
+                ), indent=2))
+            elif args.jev_command == "json-render":
+                print(json.dumps(render_json_song(
+                    args.song,
+                    key_file=args.key_file,
+                    title=args.title,
+                    tempo=args.tempo,
+                    bars=args.bars,
+                    decision_hz=args.decision_hz,
+                    seed=args.seed,
+                    offline=args.offline,
+                    model=args.model,
+                    voice_a_dir=args.voice_a_dir,
+                    voice_b_dir=args.voice_b_dir,
+                    animal_sample=args.animal_sample,
+                    decision_mode=args.decision_mode,
+                ), indent=2))
         elif args.command == "doctor":
             report = doctor(
                 extensions=args.extension,
@@ -1610,6 +1716,12 @@ def _run_main(argv: list[str] | None = None) -> int:
                     note=args.note,
                     **({"user_agent": args.user_agent} if args.user_agent else {}),
                 )
+                if args.library_root is not None:
+                    from .library import add as add_library_sound
+                    add_library_sound(args.library_root, destination, title=args.role,
+                                      provenance=record, song=Path(args.song).resolve(),
+                                      role=args.role, note=args.note,
+                                      expected_sha256=record["output"]["sha256"])
                 print(json.dumps({
                     "reference": str(destination),
                     "metadata": str(metadata),

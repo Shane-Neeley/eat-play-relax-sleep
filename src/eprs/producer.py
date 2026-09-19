@@ -23,6 +23,8 @@ import tempfile
 import uuid
 
 from .system import sha256
+from .animal_presence import declaration as animal_declaration, verify as verify_animal_presence
+from .jev import DECISION_MODES, decision_mode_info
 
 
 AXES = ("engine", "composition", "groove", "sound_world", "form", "visual")
@@ -117,17 +119,70 @@ def compare(candidate: dict, previous: list[dict]) -> dict:
             "boundary": "Declared differences need audible evidence; this is not a taste score."}
 
 
-def brief(root: str | Path, key: str) -> dict:
+def decision_route(concept: dict) -> dict:
+    """Resolve the authored timing contract for musical decisions.
+
+    The producer still owns the arrangement and review gates. A mid-roll
+    concept only selects JEV for bounded local choices; it does not authorize
+    JEV to choose form, rights, publication, or an unreviewed final master.
+    """
+
+    mode = concept.get("decision_mode", "preplanned")
+    if not isinstance(mode, str) or mode not in DECISION_MODES:
+        raise ValueError(
+            f"decision_mode must be one of {', '.join(DECISION_MODES)}"
+        )
+    profile = decision_mode_info(mode)
+    route = {
+        "mode": mode,
+        "controller": profile["controller"],
+        "summary": profile["summary"],
+        "best_when": profile["best_when"],
+        "tradeoffs": profile["tradeoffs"],
+        "guardrails": profile["guardrails"],
+        "reason_codes": profile["reason_codes"],
+    }
+    if mode == "mid-roll":
+        route["command"] = "./scripts/eprs jev render <song> --decision-mode mid-roll"
+    return route
+
+
+def _lane_for_mode(lane: dict, mode: str) -> dict:
+    result = dict(lane)
+    lane_mode = result.get("decision_mode", "preplanned")
+    if lane_mode not in DECISION_MODES:
+        raise ValueError(f"producer lane {result.get('id', '<unknown>')} has an invalid decision_mode")
+    result["decision_mode"] = lane_mode
+    result["decision_modes"] = [lane_mode]
+    if mode != "auto":
+        result["selected_for_mode"] = lane_mode == mode
+    return result
+
+
+def brief(root: str | Path, key: str, decision_mode: str = "auto") -> dict:
     root = Path(root).resolve()
+    if decision_mode != "auto" and decision_mode not in DECISION_MODES:
+        raise ValueError(
+            f"decision_mode must be auto or one of {', '.join(DECISION_MODES)}"
+        )
     policy = _read(root / "config" / "producer.json")
     prior = history(root)
     counts = Counter(r.get("concept", {}).get("engine") for r in prior if r.get("stage") == "complete")
-    lanes = sorted(policy["lanes"], key=lambda lane: (
-        counts[lane["engine"]], hashlib.sha256(f'{key}:{lane["id"]}'.encode()).hexdigest()))
+    lanes = [_lane_for_mode(lane, decision_mode) for lane in policy["lanes"]]
+    lanes = sorted(lanes, key=lambda lane: (
+        0 if decision_mode == "auto" or lane["selected_for_mode"] else 1,
+        counts[lane["engine"]],
+        hashlib.sha256(f'{key}:{lane["id"]}'.encode()).hexdigest()))
+    decision_routes = {
+        mode: decision_route({"decision_mode": mode})
+        for mode in DECISION_MODES
+    }
     return {"schema": "eprs.producer-brief/v1", "key": key,
             "producer_context": producer_context(root=root),
             "catalog": catalog(root), "candidate_lanes": lanes[:3],
             "available_lanes": policy["lanes"],
+            "decision_mode": decision_mode,
+            "decision_routes": decision_routes,
             "capability_routes": {"inventory": "config/toolchain.json", "health": "eprs doctor",
                                   "alternatives": "docs/OPTIONAL_MUSIC_LANES.md",
                                   "research": "docs/RESEARCH_RECORDS.md",
@@ -161,6 +216,7 @@ def start(root: str | Path, key: str, owner: str, song: str, concept: dict) -> d
     destination = _inside(root, song)
     if not (destination / "song.json").is_file():
         raise ValueError("Create the EPRS song workspace before claiming production")
+    animal_declaration(concept.get("animal_audio"))
     headspace = producer_context(destination, root=root)
     with _lock(root) as directory:
         runs = directory / "runs"
@@ -172,11 +228,13 @@ def start(root: str | Path, key: str, owner: str, song: str, concept: dict) -> d
         if active:
             raise ValueError(f'Production already owned by {active[0]["owner"]}: {active[0]["key"]}. Resume or explicitly hold it; leases never expire silently.')
         novelty = compare(concept, prior)
+        route = decision_route(concept)
         record = {"schema": "eprs.producer-run/v1", "key": key, "owner": owner,
                   "token": uuid.uuid4().hex, "song": str(destination.relative_to(root)),
                   "created_at": _now(), "stage": "sketch", "concept": concept,
                   "producer_context": headspace,
                   "review_contract": "eprs.musical-review/v1",
+                  "decision_route": route,
                   "diversity": novelty, "events": []}
         _write(runs / f"{key}.json", record)
         return record
@@ -263,7 +321,7 @@ def validate_vocals(song: Path, vocals: dict) -> None:
             raise ValueError("Review must cover the processed vocal, not the raw TTS")
 
 
-def validate_musical_review(song: Path, assessment: dict) -> None:
+def validate_musical_review(song: Path, assessment: dict) -> list[str]:
     """Require inspectable creative decisions, never a numerical taste score.
 
     Method, genre and tools stay open. Checks bind alternatives and a revision
@@ -276,8 +334,16 @@ def validate_musical_review(song: Path, assessment: dict) -> None:
                   "weakest_moment", "revision_result", "assessment_basis"):
         if not isinstance(review.get(field), str) or not review[field].strip():
             raise ValueError(f"Musical review requires {field}")
-    if review.get("unresolved_release_blockers") != []:
-        raise ValueError("Resolve musical release blockers before packaging")
+    # Uncertainty is recorded and surfaced, but it is not a packaging veto.
+    # Keep reading the legacy field so older reviews remain verifiable; new
+    # reviews should use the clearer release_warnings name.
+    warnings = review.get("release_warnings")
+    if warnings is None:
+        warnings = review.get("unresolved_release_blockers", [])
+    if not isinstance(warnings, list) or any(
+        not isinstance(item, str) or not item.strip() for item in warnings
+    ):
+        raise ValueError("Musical review release_warnings must be a list of non-empty strings")
     candidates = review.get("candidates")
     if not isinstance(candidates, list) or len(candidates) < 2:
         raise ValueError("Musical review requires at least two rendered candidates")
@@ -305,6 +371,7 @@ def validate_musical_review(song: Path, assessment: dict) -> None:
         raise ValueError("Musical revision must preserve changed audio bytes")
     if hashes[-1] != assessment.get("master", {}).get("sha256"):
         raise ValueError("Musical revision after must be the reviewed final master")
+    return [item.strip() for item in warnings]
 
 
 def package(root: str | Path, key: str, token: str, review: str) -> Path:
@@ -336,8 +403,9 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
         if assessment.get("decision") != "keep":
             raise ValueError("Review has not kept this production")
         validate_vocals(song, record["concept"].get("vocals", {"mode": "instrumental"}))
+        musical_warnings = []
         if record.get("review_contract") == "eprs.musical-review/v1":
-            validate_musical_review(song, assessment)
+            musical_warnings = validate_musical_review(song, assessment)
             vocals = record["concept"].get("vocals", {"mode": "instrumental"})
             if vocals.get("mode") != "instrumental":
                 vocal_review = _read(_inside(song, vocals["review"]))
@@ -359,6 +427,7 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
             if role == "video" and not {"audio", "video"}.issubset({s["codec_type"] for s in probe["streams"]}):
                 raise ValueError("Package video must contain both picture and audio")
             media[role] = {"file": file, "probe": probe, "sha256": item["sha256"]}
+        animal_presence = verify_animal_presence(song, record["concept"].get("animal_audio"), media["master"]["file"])
         durations = [float(item["probe"]["format"]["duration"]) for item in media.values()]
         if abs(durations[0] - durations[1]) > 0.15:
             raise ValueError("Master/video durations do not match")
@@ -378,11 +447,13 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
                 outputs[role] = {"path": name, "sha256": sha256(temporary / name), "probe": item["probe"]}
             shutil.copy2(review_path, temporary / "review.json")
             _write(temporary / "release.json", {
+                "animal_presence": animal_presence,
                 "schema": "eprs.producer-package/v1", "created_at": _now(),
                 "key": key, "concept": record["concept"], "outputs": outputs,
                 "soundtrack_correlation": correlation,
                 "review": {"path": "review.json", "sha256": sha256(temporary / "review.json"),
-                           "reviewer_type": assessment["reviewer_type"], "method": assessment["method"]},
+                           "reviewer_type": assessment["reviewer_type"], "method": assessment["method"],
+                           "release_warnings": musical_warnings},
                 "publication": {"performed": False, "authorization_inferred": False},
             })
             temporary.rename(final)
@@ -473,6 +544,10 @@ def add_parser(commands) -> None:
     parser.add_argument("--owner")
     parser.add_argument("--song")
     parser.add_argument("--concept", help="JSON file with six authored method axes")
+    parser.add_argument(
+        "--decision-mode", choices=("auto", *DECISION_MODES), default="auto",
+        help="Brief ranking or start override: preplanned or mid-roll",
+    )
     parser.add_argument("--token")
     parser.add_argument("--stage", choices=[*STAGES, "hold"])
     parser.add_argument("--note")
@@ -488,11 +563,14 @@ def run(args) -> dict | list:
     if not args.key:
         raise ValueError("--key is required")
     if args.action == "brief":
-        return brief(args.root, args.key)
+        return brief(args.root, args.key, args.decision_mode)
     if args.action == "start":
         if not all((args.owner, args.song, args.concept)):
             raise ValueError("start requires --owner, --song and --concept")
-        return start(args.root, args.key, args.owner, args.song, _read(Path(args.concept)))
+        concept = _read(Path(args.concept))
+        if args.decision_mode != "auto":
+            concept["decision_mode"] = args.decision_mode
+        return start(args.root, args.key, args.owner, args.song, concept)
     if args.action == "package":
         if not args.token or not args.review:
             raise ValueError("package requires --token and --review")

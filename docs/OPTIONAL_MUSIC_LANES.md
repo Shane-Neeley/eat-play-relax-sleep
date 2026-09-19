@@ -16,6 +16,7 @@ EPRS stays a general production platform. These tools are swappable experiments,
 | SuperCollider / scsynth | Richer local synthesis, granular/sample work, and algorithmic composition | Installed as an optional macOS cask; adapter-only and not a core render dependency |
 | OpenCV headless | Objective frame-quality and thumbnail evidence for picture candidates | Installed as an optional Python extra; bounded QA only, never creative approval |
 | Sonic Pi / BeatScript | Deterministic groove, bass, fills, and structure | Core-compatible authoring options; never the only musical path |
+| JEV conductor | Bounded mid-roll choices for local anchors, transitions, variation, repair, and source gestures | Optional provider with typed state, confidence/failure evidence, and a deterministic BeatScript fallback |
 
 ## Experiment contract
 

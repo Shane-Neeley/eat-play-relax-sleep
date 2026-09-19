@@ -221,3 +221,14 @@ behavioral test,” not “animals will vibe with this.” The current crow Shor
 therefore an audience-facing curiosity/demo piece, not an animal-response
 experiment; a future **Crow Reply Window** should be treated as a separate,
 research-gated artifact.
+
+## Optional structural-interpretation study
+
+Before adding model infrastructure, follow the [bounded research protocol](research/structural-interpretation-20260907.md):
+review source windows, establish descriptor/PCA baselines, hold out recording
+sessions, test background confounds, and then assess whether grouped model
+features add useful explanatory value. Preserve phrase trajectories as well as
+event categories. This is proposed offline work; no BSF results or animal
+behavioral findings have been produced by this addition. Store analyses beside
+source-linked notes using the existing library, rather than expanding its core
+schema preemptively.

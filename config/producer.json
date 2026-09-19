@@ -2,6 +2,24 @@
   "schema": "eprs.producer-policy/v1",
   "lanes": [
     {
+      "id": "jev-mid-roll",
+      "engine": "jev",
+      "decision_mode": "mid-roll",
+      "idea": "Let a bounded text-state conductor choose the next anchor, pocket, lift, texture, or documented source gesture while the roll is still unfolding.",
+      "best_when": [
+        "the next transition is uncertain and local contrast matters",
+        "a repeated passage needs variation without losing its identity",
+        "a weak moment can be repaired with one small musical decision",
+        "fast sketching is more valuable than pre-authoring every micro-event"
+      ],
+      "tradeoffs": [
+        "JEV sees encoded state rather than audio",
+        "provider failure or latency can route a tick to the local fallback",
+        "the captured result remains a candidate until the normal review gates pass"
+      ],
+      "fallback": "BeatScript local fallback with the same bounded decision clock"
+    },
+    {
       "id": "live-code",
       "engine": "sonic-pi",
       "idea": "Perform a finite sample instrument with groove, fills and a refrain; record the actual engine."

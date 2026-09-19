@@ -13,9 +13,11 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from eprs.singing_score import phrase_placements, validate_score
+from eprs.voice_cache import PhraseCache, runtime_digest
 
 
 def main():
@@ -34,6 +36,7 @@ def main():
     parser.add_argument("--device", default="mps")
     parser.add_argument("--steps", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20260905)
+    parser.add_argument("--phrase-cache", type=Path, help="Private local cache; verified WAVs only")
     args = parser.parse_args()
     score = json.loads(args.score.read_text())
     reference_score = json.loads(args.reference_score.read_text())
@@ -64,7 +67,16 @@ def main():
         > 0.025
     ):
         parser.error("Reference audio duration must match aligned reference metadata")
-    model = build_model(str(args.model), config, args.device)
+    started = perf_counter()
+    cache = PhraseCache(args.phrase_cache) if args.phrase_cache else None
+    identity = {
+        "model": runtime_digest(args.model), "config": runtime_digest(args.config),
+        "reference": runtime_digest(args.reference),
+        "reference_score": runtime_digest(args.reference_score),
+        "runtime": runtime_digest(args.runtime), "runner": runtime_digest(Path(__file__)),
+        "torch": torch.__version__, "device": args.device, "steps": args.steps,
+    }
+    model = None
     processor = DataProcessor(
         config.audio.hop_size,
         rate,
@@ -76,7 +88,20 @@ def main():
     )
     args.output.mkdir(parents=True)
     waves = []
+    timings = []
     for i, segment in enumerate(score):
+        phrase_started = perf_counter()
+        key = PhraseCache.key(identity, segment, args.seed + i)
+        wave = cache.read(key, rate) if cache else None
+        hit = wave is not None
+        if wave is not None:
+            sf.write(args.output / f"phrase-{i:02}.wav", wave, rate, subtype="FLOAT")
+            waves.append(wave)
+            timings.append({"index": i, "cache_hit": True, "seconds": perf_counter()-phrase_started})
+            print(f"Reused phrase {i + 1}/{len(score)}", flush=True)
+            continue
+        if model is None:
+            model = build_model(str(args.model), config, args.device)
         torch.manual_seed(args.seed + i)
         data = {
             "prompt": reference,
@@ -99,7 +124,10 @@ def main():
         if wave.ndim != 1 or not len(wave) or not np.isfinite(wave).all():
             raise ValueError("Model returned invalid audio")
         sf.write(args.output / f"phrase-{i:02}.wav", wave, rate, subtype="FLOAT")
+        if cache:
+            cache.write(key, wave, rate)
         waves.append(wave)
+        timings.append({"index": i, "cache_hit": hit, "seconds": perf_counter()-phrase_started})
         print(f"Saved phrase {i + 1}/{len(score)}", flush=True)
     starts, total = phrase_placements(score, [len(w) for w in waves], rate)
     merged = np.zeros(total, dtype=np.float32)
@@ -128,6 +156,8 @@ def main():
         "consent": True,
         "assembly": "additive; all generated samples retained",
         "phrase_lengths": [len(w) for w in waves],
+        "timing": {"total_seconds": perf_counter()-started, "phrases": timings},
+        "runtime_sha256": identity["runtime"],
     }
     (args.output / "manifest.json").write_text(json.dumps(receipt, indent=2) + "\n")
 

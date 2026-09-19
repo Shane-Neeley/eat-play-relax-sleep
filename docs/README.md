@@ -6,8 +6,18 @@ to one useful next place.
 
 ## Start here
 
+- [Real animal audio in releases](ANIMAL_AUDIO_RELEASE.md) — standing source requirement and proof that the recording is present in the master.
+
+- [Structure studies](STRUCTURE_STUDIES.md) — preserve a gesture, vary a dimension, and compare the rendered result for a sonic goal.
+
+- [Structural interpretations of animal sounds](research/structural-interpretation-20260907.md) — BSF paper trail, audio evidence, and a proposed offline study.
+
+- [Progressive sound library](LIBRARY.md) — local SQLite, immutable sounds,
+  tags, song/goal references, and a needs list that grows with production.
 - [Daily and on-demand producer](PRODUCER.md) — varied music, shared run ownership,
   actual engine renders, vocal checks and honestly attributed release review.
+- [Album development inventory](ALBUM_LIBRARY.md) — a growing song pool,
+  deduplicated field sources, integrity checks and separate editorial decisions.
 - [Complete-word singing](SINGING.md) — consented voice references, validated
   SoulX scores, preserved phrase endings and intelligibility checks.
 - [Getting started](GETTING_STARTED.md) — install the project, open Beat Lab,
@@ -44,6 +54,9 @@ only when that route is relevant.
 ## Creative lanes
 
 - [BeatScript](BEATSCRIPT.md) — compact, deterministic rhythm sources.
+- [JEV conductor lane](JEV.md) — a producer-selectable mid-roll option for
+  confidence-gated TypeSafe decisions that become bounded BeatScript events at
+  a musical decision rate.
 - [Sonic Pi in EPRS](SONIC_PI.md) — live-coded synthesis, sampling, cues, and
   bounded lossless auditions.
 - [Recording](RECORDING.md) — human-operated capture and safe intake.

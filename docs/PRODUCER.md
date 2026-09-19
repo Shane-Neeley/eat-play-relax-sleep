@@ -19,10 +19,39 @@ current request authoritative and record what the comparison actually taught.
   --song songs/a-new-song --concept songs/a-new-song/code/concept.json
 ```
 
+When the next small musical move is better decided from the immediately
+preceding state than authored in advance, ask the brief for the mid-roll lane:
+
+```sh
+./scripts/eprs produce brief --key 2026-09-19 --decision-mode mid-roll
+./scripts/eprs produce start --key 2026-09-19 --owner my-producer \
+  --song songs/a-new-song --concept songs/a-new-song/code/concept.json \
+  --decision-mode mid-roll
+```
+
+This routes bounded local choices to the [JEV conductor lane](JEV.md). It is
+especially useful for an uncertain transition, controlled variation in a
+repeated passage, a small repair to a weak moment, a source gesture that may
+earn its place only after the current state is known, or a fast sketch where
+pre-authoring every micro-event would slow down learning. The run records the
+mode, reason codes, tradeoffs, and fallback guardrails. JEV receives encoded
+text state—not audio—so it does not choose the form, rights, final render, or
+publication decision. Use the default `preplanned` mode when a hook, lyric,
+large-form arc, exact entrance, repeatability, or audio-dependent decision
+must be fixed before rendering.
+
+New concepts also require `animal_audio: {"required": false}` for songs with
+no animal subject, or `animal_audio: {"required": true, "sources": []}` while
+planning an animal song. Every animal song needs real recorded animal audio;
+fill its source evidence before packaging. See [the animal-source release
+contract](ANIMAL_AUDIO_RELEASE.md).
+
 The concept is an object with six nonempty authored fields: `engine`,
 `composition`, `groove`, `sound_world`, `form`, and `visual`. Describe actual
-methods, not promotional genre labels. `config/producer.json` contains an open
-menu of starting lanes and quality questions. It is not a fixed song generator.
+methods, not promotional genre labels. It may also carry
+`"decision_mode": "preplanned"` or `"mid-roll"`; the CLI flag overrides that
+field for a start command. `config/producer.json` contains an open menu of
+starting lanes and quality questions. It is not a fixed song generator.
 
 `brief` suggests three underused lanes from completed run history. The producer
 must check tool availability and choose on musical merit. Historical song
@@ -41,9 +70,20 @@ There is no silent expiry and no implicit second upload on retry.
 
 ## Make the music
 
+Search `eprs library search` for reusable material before acquiring more. Record
+missing sounds with `eprs library need`; add new recordings with provenance and
+song/goal links. After intake, `eprs library scan --workspace songs/SLUG` adds
+new frozen references incrementally. iNaturalist intake can do this immediately
+with `--library-root .`. See [the progressive library](LIBRARY.md). Existing
+source review and clearance still apply; catalog membership is not approval.
+
 1. Form an audience promise and a musical premise. Render two distinct short
    sketches, usually 15–30 seconds, before paying for a complete arrangement.
    Compare the actual artifacts; preserve the alternative and explain the choice.
+   When continuity or variation is the goal, use a [structure study](STRUCTURE_STUDIES.md):
+   name the phrase/texture to preserve, the dimension to vary, and the audible
+   purpose. Keep the baseline and changed render; distinguish score facts from
+   measured features and model observations.
 2. Arrange the winner into a deliberate emotional arc. Default to accessible
    4/4; find diversity in genre, groove, harmony, instrumentation and form rather
    than unusual time signatures. Use the current public daily quote/thought and
@@ -129,7 +169,9 @@ command. On-demand requests use a distinct run key and the same lock.
 
 Separate production from weekly research and channel analysis. Daily work need
 not discover a new paper, install a new model, modify the codebase, or publish
-to keep a streak. Record a precise hold and repair when appropriate.
+to keep a streak. Record warnings and continue when uncertainty is non-hard;
+record a precise hold and repair only for rights, privacy, technical,
+authentication, platform or policy failures.
 
 For releases, preregister one audience hypothesis and a comparable baseline.
 Review at 48 hours and seven days using watch duration, retention, traffic
@@ -166,8 +208,10 @@ about this song, not mandatory harmony, instruments, length, or section counts.
 Include `candidates` with at least two distinct rendered audio records and
 `revision: {before: AUDIO, after: AUDIO}`; each AUDIO contains song-relative
 `path`, `sha256`, and a specific `note`. The revision's `after` must bind the
-final reviewed master. `unresolved_release_blockers` must be an empty list to
-package; otherwise revise or hold. Earlier runs/packages retain their contract.
+final reviewed master. Use `release_warnings` for unresolved identity,
+audition, or other non-hard uncertainty; warnings are preserved in the package
+and do not block packaging. The legacy `unresolved_release_blockers` field is
+read as warnings for older reviews. Earlier runs/packages retain their contract.
 
 Explain why the selected sketch serves the premise, where its musical identity
 returns or changes, and what the final revision improved. Animal audio can be a
@@ -180,7 +224,8 @@ cloning are available lanes when rights and consent are established.
 State whether evidence comes from human listening, an audio-capable model,
 score analysis, ASR, or signal checks. ASR tests intelligibility, not phrasing,
 voice likeness or enjoyment. If no perceptual reviewer is available, say so;
-never write imagined listening observations. A reviewer must judge whether
-that limitation leaves a release blocker for this particular request. The
-contract checks evidence continuity and a real revision; it cannot guarantee
-that every future song is good. Keep publication casual, truthful and selective.
+never write imagined listening observations. Put that limitation in
+`release_warnings` and disclose it where relevant; it is not a release blocker
+by itself. The contract checks evidence continuity and a real revision; it
+cannot guarantee that every future song is good. Keep publication casual,
+truthful and selective.

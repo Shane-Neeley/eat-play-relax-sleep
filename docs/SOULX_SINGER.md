@@ -11,7 +11,7 @@ The project uses the official Soul-AILab checkpoint and inference code locally:
 
 ## How the local route works
 
-1. Derive a 24 kHz mono prompt from the consented local Raon cue. The private reference remains outside the song workspace; the derived prompt is tracked only by its local manifest and checksum.
+1. Derive a 24 kHz mono prompt directly from the consented original human recording. Prefer measured word alignment and a comfortable vocal range. The older Raon-derived prompt is historical comparison material, not the default: it adds an unnecessary synthetic generation. Keep the private reference outside the song workspace; record its fingerprint and derived prompt lineage locally.
 2. Write prompt metadata as one segment containing `time`, word-level `duration`, `text`, `phoneme`, `note_pitch`, and `note_type` fields.
 3. Write target score metadata with the same fields. `note_pitch` uses MIDI note numbers; `0` is a rest. Keep the number and order of duration, phoneme, pitch, and note-type tokens identical.
 4. Run the official CLI with `--control score`, an explicit phoneset, and the local MPS device. The output is a 24 kHz mono WAV.
@@ -56,6 +56,23 @@ Before every new singing pass:
 4. Preserve the current render as the comparison baseline; never replace it merely because a newer file exists.
 
 The watchlist is intentionally a documented review gate, not an automatic downloader or publisher. No model update, upload, master, or YouTube publication is performed automatically.
+
+## Efficient phrase revisions
+
+`scripts/render_soulx.py --phrase-cache <private-local-directory>` caches verified
+float WAV phrases. Revisions reuse unchanged acoustic scores with the same seed,
+reference, checkpoint, config, runtime Python/phoneset hashes and Torch version.
+Changing an absolute placement or label can reuse a take; changing a note,
+duration, phoneme, seed or inference dependency cannot. Seeds remain `seed +
+phrase index`, so inserting/reordering phrases may intentionally invalidate later
+takes. Cache misses lazily load the model once; an all-hit run skips model load.
+Each new output directory still contains every phrase and a complete manifest,
+including per-phrase hit status and elapsed time. Corrupt cache entries are misses.
+
+Keep the cache private and outside public Git. It contains cloned audio, even
+though its metadata stores only hashes. This is a performance optimization,
+not evidence of voice likeness; retain raw/tuned comparisons and review diction
+and delivery in the full arrangement. Opting out preserves uncached behavior.
 
 ## Consent and disclosure
 
