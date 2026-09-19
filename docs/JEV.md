@@ -125,6 +125,9 @@ voice reference can be added later as an explicitly documented replacement.
 
 ## When not to use it
 
+For a separately rendered 1→2→4→8→16 Hz demonstration with ongoing state and
+probability sampling, see the [rate-ramp experiment](JEV_RATE_RAMP.md).
+
 Keep the score pre-planned when the next choice depends on actually hearing a
 mix, when a precise hook or lyric entrance must land identically on every run,
 when a live performance cannot tolerate network uncertainty, or when the main
