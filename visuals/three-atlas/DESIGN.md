@@ -14,15 +14,15 @@ Use the dark field `#07110F`, near-black green panels `#0C1916`, warm paper text
 
 ## 4. Type
 
-Use Inter or the system sans for labels and headings, with a restrained Georgia italic for scientific names. Use a small monospaced face for times, study numbers, and source metadata. Keep a clear scale jump between the animal name and its source line.
+Use Inter or the system sans for labels and headings, with a restrained Georgia italic for scientific names. Use monospaced type for times, study numbers, and source metadata. Keep a clear scale jump between the animal name and its source line. At a 1920 × 1080 playback size, keep animal names at least 64 px, scientific names and photo credits at least 24 px, and other meaningful labels at least 20 px. Do not use widely tracked small caps for required information. Check the text in an exported frame at playback size, not only in the browser preview.
 
 ## 5. Layout
 
-Compose over the existing EPRS video with a transparent canvas. Keep GPU ribbons and pollen in broad negative space. Place one compact study plate in the right third, leave a 4% frame-safe margin, and keep credits legible in the rendered 1280 × 720 frame. Preview controls stay outside the render frame.
+Render the EPRS vGPU base and Three Atlas layer at the same native size. Deliver at least 1920 × 1080; prefer 2560 × 1440 for YouTube. Do not upscale a 1280 × 720 final render. Keep GPU ribbons and particles in negative space around the animal. Preserve each photograph's aspect ratio and identifying context; fit the complete source image into its plate instead of cropping it to a landscape window. Leave at least 6% frame-safe margins. Preview controls stay outside the render frame.
 
 ## 6. Animal media
 
-Never distort, recolor, crop away identifying context, or animate a photograph as if it were the animal. A photo must include alt text, creator, license, source URL, local path, and SHA-256 in the score. A visual-only chapter carries a visible photo-study label. Source sound is identified only when the score provides its source URL and credit; generated music never stands in for the animal.
+Never distort, recolor, crop away identifying context, or animate a photograph as if it were the animal. Prefer the licensed original image file; size the plate so the image is not enlarged beyond its source dimensions at 1920 × 1080 playback. A photo must include alt text, creator, license, source URL, local path, and SHA-256 in the score. A visual-only chapter carries a visible photo-study label. Source sound is identified only when the score provides its source URL and credit; generated music never stands in for the animal.
 
 ## 7. Motion and signal
 

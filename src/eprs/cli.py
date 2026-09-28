@@ -1425,6 +1425,10 @@ def parser() -> argparse.ArgumentParser:
         help="vgpu output orientation; portrait is suitable for Shorts",
     )
     visual_render.add_argument(
+        "--resolution", choices=("360p", "720p", "1080p", "1440p"),
+        help="vgpu render resolution; defaults to 360p for draft and 720p for full",
+    )
+    visual_render.add_argument(
         "--timeout-seconds", type=float, default=1_800.0,
         help="Stop the render and its browser workers after this time (default: 1800)",
     )
@@ -2340,10 +2344,13 @@ def _run_main(argv: list[str] | None = None) -> int:
         elif args.command == "visual-prompt":
             print(write_prompt_score(args.prompt, args.title, args.seed, args.out))
         elif args.command == "visual-render":
+            if args.resolution and args.renderer != "vgpu":
+                raise ValueError("--resolution applies only to --renderer vgpu")
             renderer = render_vgpu if args.renderer == "vgpu" else render_visual
             render_options = {"timeout_seconds": args.timeout_seconds}
             if args.renderer == "vgpu":
                 render_options["orientation"] = args.orientation
+                render_options["resolution"] = args.resolution
             video, provenance = renderer(
                 args.spec,
                 args.audio,

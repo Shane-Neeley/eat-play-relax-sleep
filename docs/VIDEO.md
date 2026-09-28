@@ -138,8 +138,14 @@ frames in batch work or environments without a browser window:
 ```bash
 ./scripts/eprs visual-render songs/signal-garden/visuals/signal.json \
   --audio songs/signal-garden/experiments/signal.wav --renderer vgpu \
-  --quality draft --out songs/signal-garden/video/previews/signal-vgpu.mp4
+  --quality full --resolution 1440p \
+  --out songs/signal-garden/video/previews/signal-vgpu.mp4
 ```
+
+For YouTube delivery, render the base and any Three Atlas overlay at the same
+native resolution. Use at least 1080p and prefer 1440p; a 720p render enlarged
+afterward does not restore photo, line, or text detail. The `--resolution`
+option accepts `360p`, `720p`, `1080p`, and `1440p` in both orientations.
 
 The vgpu sidecar records the score/audio/control hashes and keeps creative
 approval false. It does not replace the approved master, picture capture, or

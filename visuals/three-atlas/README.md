@@ -51,7 +51,7 @@ The score includes its own optional extension:
   "title": "Animal All The Way",
   "threeAtlas": {
     "schema": "eprs.visual.three/v1",
-    "output": {"width": 1280, "height": 720, "fps": 24, "durationSeconds": 64},
+    "output": {"width": 2560, "height": 1440, "fps": 30, "durationSeconds": 64},
     "layers": [
       {"id": "signal", "kind": "signal-ribbons", "bands": 6},
       {"id": "veil", "kind": "tidal-veil", "gain": 0.72},
@@ -63,6 +63,11 @@ The score includes its own optional extension:
 ```
 
 The complete schema and chapter metadata are illustrated in `examples/animal-atlas.json`. Frame count defaults to the configured duration; `--from` and `--frames` are useful for smoke renders. Use `--backend webgl2` to explicitly exercise the fallback. Chrome or Chromium is detected automatically; set `CHROME_BIN` when it lives elsewhere.
+
+For YouTube, render the vGPU base and Three Atlas sequence at matching native
+2560 × 1440 dimensions. 1920 × 1080 is the minimum delivery size. Scale text
+and credits for the 1920 × 1080 playback view, and inspect the exported PNGs at
+that size before composition.
 
 ## Composite over vGPU output
 

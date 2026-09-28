@@ -26,6 +26,19 @@ RENDER_FPS = 30
 CONTROL_SAMPLE_RATE = 8_000
 RENDER_SIZES = {"draft": (640, 360), "full": (1280, 720)}
 PORTRAIT_RENDER_SIZES = {"draft": (360, 640), "full": (720, 1280)}
+RENDER_RESOLUTIONS = {
+    "360p": (640, 360),
+    "720p": (1280, 720),
+    "1080p": (1920, 1080),
+    "1440p": (2560, 1440),
+}
+PORTRAIT_RENDER_RESOLUTIONS = {
+    "360p": (360, 640),
+    "720p": (720, 1280),
+    "1080p": (1080, 1920),
+    "1440p": (1440, 2560),
+}
+DEFAULT_RESOLUTION_BY_QUALITY = {"draft": "360p", "full": "720p"}
 WORLD_IDS = {"portal": 0.0, "ribbons": 1.0, "constellation": 2.0, "meadow": 3.0}
 MOTIF_IDS = {
     "rare-signal-atlas": 1.0,
@@ -315,12 +328,17 @@ def render_vgpu(
     quality: str = "draft",
     timeout_seconds: float = DEFAULT_RENDER_TIMEOUT_SECONDS,
     orientation: str = "landscape",
+    resolution: str | None = None,
 ) -> tuple[Path, Path]:
     """Render an EPRS visual score through vgpu and mux the original audio."""
     if quality not in RENDER_SIZES:
         raise ValueError("vgpu visual quality must be draft or full")
     if orientation not in {"landscape", "portrait"}:
         raise ValueError("vgpu visual orientation must be landscape or portrait")
+    if resolution is not None and resolution not in RENDER_RESOLUTIONS:
+        raise ValueError(
+            "vgpu visual resolution must be 360p, 720p, 1080p, or 1440p"
+        )
     spec_file = Path(spec_path).resolve()
     audio_file = Path(audio_path).resolve()
     if not spec_file.is_file():
@@ -338,7 +356,17 @@ def render_vgpu(
     duration = source_duration if seconds is None else min(source_duration, float(seconds))
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("vgpu preview seconds must be positive and finite")
-    width, height = (PORTRAIT_RENDER_SIZES if orientation == "portrait" else RENDER_SIZES)[quality]
+    resolution_label = resolution or DEFAULT_RESOLUTION_BY_QUALITY[quality]
+    resolution_presets = (
+        PORTRAIT_RENDER_RESOLUTIONS if orientation == "portrait"
+        else RENDER_RESOLUTIONS
+    )
+    if resolution is not None:
+        width, height = resolution_presets[resolution]
+    else:
+        width, height = (
+            PORTRAIT_RENDER_SIZES if orientation == "portrait" else RENDER_SIZES
+        )[quality]
     controls = build_audio_controls(audio_file, duration=duration, fps=RENDER_FPS)
     controls_json = json.dumps(controls, sort_keys=True, separators=(",", ":"))
     controls_hash = hashlib.sha256(controls_json.encode()).hexdigest()
@@ -352,6 +380,7 @@ def render_vgpu(
         "controls_sha256": controls_hash,
         "quality": quality,
         "orientation": orientation,
+        "resolution": resolution_label,
         "width": width,
         "height": height,
         "fps": RENDER_FPS,
@@ -511,6 +540,7 @@ def render_vgpu(
             "fps": RENDER_FPS,
             "quality": quality,
             "orientation": orientation,
+            "resolution": resolution_label,
             "renderer": "vgpu 0.3.1 headless WebGPU + FFmpeg",
             "renderer_source_sha256": renderer_hash,
             "adapter": os.environ.get("VGPU_ADAPTER", "auto"),

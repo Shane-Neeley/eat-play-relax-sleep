@@ -107,6 +107,22 @@ class VisualPromptTests(unittest.TestCase):
         self.assertEqual(args.renderer, "vgpu")
         self.assertEqual(args.quality, "draft")
         self.assertEqual(args.orientation, "landscape")
+        self.assertIsNone(args.resolution)
+        high_res = parser().parse_args([
+            "visual-render",
+            "score.json",
+            "--audio",
+            "song.wav",
+            "--out",
+            "film.mp4",
+            "--renderer",
+            "vgpu",
+            "--quality",
+            "full",
+            "--resolution",
+            "1440p",
+        ])
+        self.assertEqual(high_res.resolution, "1440p")
 
     def test_rejects_motif_the_renderer_would_silently_drop(self):
         candidate = compile_prompt("portal", "Test", 1)
