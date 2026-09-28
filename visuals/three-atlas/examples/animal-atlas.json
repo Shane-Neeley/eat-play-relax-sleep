@@ -1,0 +1,41 @@
+{
+  "schema": "eprs.visual/v1",
+  "title": "Animal All The Way",
+  "subtitle": "EAT · PLAY · RELAX · SLEEP",
+  "prompt": "A patient listening atlas for eight animal species, with slow field ribbons and a restrained scattering of light.",
+  "world": "meadow",
+  "motif": "rare-signal-atlas",
+  "seed": 417,
+  "background": "#07110f",
+  "palette": ["#5de5b6", "#80c9d9", "#f2ba69", "#f4f3e7"],
+  "motion": {"speed": 0.38, "feedback": 0.42, "rotation": 0.08, "turbulence": 0.28},
+  "reactivity": {"bass": 1.0, "mids": 0.8, "highs": 0.68},
+  "texture": {"grain": 0.08, "scanlines": 0, "bloom": 0.28},
+  "typography": {"show": true, "position": "lower-left"},
+  "avoid": ["stock footage", "literal equalizer bars", "animal motion claims", "uncredited calls"],
+  "threeAtlas": {
+    "schema": "eprs.visual.three/v1",
+    "output": {"width": 1280, "height": 720, "fps": 24, "durationSeconds": 64},
+    "palette": {"background": "#07110f", "accent": "#5de5b6", "glow": "#f2ba69", "ink": "#f4f3e7"},
+    "layers": [
+      {"id": "tidal-field", "kind": "tidal-veil", "enabled": true, "gain": 0.72},
+      {"id": "woven-signal", "kind": "signal-ribbons", "enabled": true, "bands": 6},
+      {"id": "pollen-compute", "kind": "pollen-drift", "enabled": true, "count": 2200, "speed": 0.38}
+    ],
+    "chapters": [
+      {"id": "manakin", "label": "Club-winged Manakin", "scientificName": "Machaeropterus deliciosus", "startSeconds": 0, "durationSeconds": 7, "audioRole": "none", "accent": "#5de5b6", "fieldNote": "A named presence · visual study only"},
+      {"id": "potoo", "label": "Great Potoo", "scientificName": "Nyctibius grandis", "startSeconds": 7, "durationSeconds": 7, "audioRole": "none", "accent": "#f2ba69", "fieldNote": "A named presence · visual study only"},
+      {"id": "powerful-owl", "label": "Powerful Owl", "scientificName": "Ninox strenua", "startSeconds": 14, "durationSeconds": 7, "audioRole": "none", "accent": "#a8bfda", "fieldNote": "A named presence · visual study only"},
+      {"id": "indri", "label": "Indri", "scientificName": "Indri indri", "startSeconds": 21, "durationSeconds": 7, "audioRole": "none", "accent": "#f1d48b", "fieldNote": "A named presence · visual study only"},
+      {"id": "humpback", "label": "Humpback Whale", "scientificName": "Megaptera novaeangliae", "startSeconds": 28, "durationSeconds": 7, "audioRole": "none", "accent": "#6ebfe2", "fieldNote": "A named presence · visual study only"},
+      {"id": "crow", "label": "American Crow", "scientificName": "Corvus brachyrhynchos", "startSeconds": 35, "durationSeconds": 7, "audioRole": "none", "accent": "#d5c98b", "fieldNote": "A named presence · visual study only"},
+      {"id": "bullfrog", "label": "American Bullfrog", "scientificName": "Lithobates catesbeianus", "startSeconds": 42, "durationSeconds": 7, "audioRole": "none", "accent": "#85d17f", "fieldNote": "A named presence · visual study only"},
+      {"id": "red-fox", "label": "Sierra Nevada Red Fox", "scientificName": "Vulpes vulpes necator", "startSeconds": 49, "durationSeconds": 7, "audioRole": "none", "accent": "#f48c63", "fieldNote": "A named presence · visual study only"}
+    ],
+    "finale": {
+      "startSeconds": 56,
+      "chapterIds": ["manakin", "potoo", "powerful-owl", "indri"],
+      "title": "Four studies · one listening field"
+    }
+  }
+}

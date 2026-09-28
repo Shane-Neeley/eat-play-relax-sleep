@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>EPRS Three Atlas</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { min-width: 320px; min-height: 100%; margin: 0; }
+    body { background: #07110f; color: #f4f3e7; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .shell { width: min(1440px, 100%); margin: 0 auto; padding: clamp(18px, 4vw, 48px); }
+    .masthead { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 0 0 18px; }
+    .edition-title { margin: 0 0 4px; font-size: clamp(17px, 2vw, 23px); letter-spacing: -.035em; font-weight: 650; }
+    .edition-subtitle { margin: 0; color: #a8b9ad; font-size: 12px; letter-spacing: .035em; }
+    .live-status { color: #afc3b7; font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; text-align: right; }
+    #stage { position: relative; isolation: isolate; width: 100%; overflow: hidden; background: radial-gradient(ellipse at 29% 51%, rgba(25,70,59,.45), rgba(3,11,10,.2) 49%, transparent 74%); }
+    #atlas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .safe-edge { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg,rgba(2,8,7,.25),transparent 18%,transparent 68%,rgba(2,8,7,.38)); }
+    .topline { position: absolute; top: 4.7%; left: 4.4%; display: flex; gap: 11px; align-items: center; color: #d4eadb; text-transform: uppercase; letter-spacing: .2em; font-size: clamp(8px,.83vw,11px); font-weight: 700; text-shadow: 0 2px 15px #07110f; }
+    .topline::before { content: ""; width: 22px; height: 1px; background: var(--species-accent,#5de5b6); box-shadow: 0 0 14px var(--species-accent,#5de5b6); }
+    .audio-role { position: absolute; top: 4.4%; right: 4.2%; max-width: 42%; border: 1px solid color-mix(in srgb, var(--species-accent,#5de5b6) 55%, transparent); border-radius: 999px; background: rgba(5,18,16,.48); color: #e3f1e3; padding: 9px 13px; backdrop-filter: blur(10px); text-transform: uppercase; letter-spacing: .13em; font-size: clamp(7px,.76vw,10px); text-align: center; }
+    .specimen { position: absolute; width: 32%; max-width: 400px; min-width: 230px; right: 4.2%; top: 20%; padding: clamp(13px,1.6vw,23px); border: 1px solid rgba(202,234,213,.18); border-radius: 13px; background: linear-gradient(142deg,rgba(12,27,24,.75),rgba(7,18,16,.38)); box-shadow: 0 20px 80px rgba(0,0,0,.15); backdrop-filter: blur(13px); opacity:calc(.82 + var(--chapter-blend,.18) * .18); }
+    .specimen-kicker { display:flex; justify-content:space-between; align-items:center; color: #9fb9a8; font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.08em; text-transform: uppercase; }
+    .plate-rule { height:1px; margin:12px 0 17px; background:linear-gradient(90deg,var(--species-accent,#5de5b6),rgba(198,232,213,.13) 65%,transparent); }
+    .specimen h1 { margin:0; color:#f5f3e6; font-size:clamp(22px,3vw,42px); font-weight:580; letter-spacing:-.055em; line-height:.98; text-wrap:balance; }
+    .scientific { min-height:1.3em; margin:9px 0 13px; color:#bed0c3; font:italic 13px Georgia,serif; letter-spacing:.03em; }
+    .field-note { min-height:2.2em; margin:0; color:#d8e4d8; font-size:12px; line-height:1.5; }
+    .credit { margin:14px 0 0; padding-top:10px; border-top:1px solid rgba(219,239,220,.12); color:#aebdaf; font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
+    .specimen-image { display:block; width:100%; height:150px; object-fit:contain; object-position:center; margin:12px 0 0; border:1px solid rgba(208,235,219,.12); border-radius:7px; background:rgba(2,9,8,.55); }
+    .image-caption { margin:6px 0 0; color:#b6c8b9; font-size:9px; line-height:1.45; }
+    .glyph-plate { position:relative; height:80px; overflow:hidden; margin-top:15px; border-radius:6px; border:1px solid rgba(208,235,219,.12); background:radial-gradient(ellipse at 50% 100%,rgba(93,229,182,.18),transparent 55%),linear-gradient(120deg,rgba(213,232,218,.05),transparent); }
+    .glyph-plate::before,.glyph-plate::after { content:""; position:absolute; border:1px solid color-mix(in srgb,var(--species-accent,#5de5b6) 56%,transparent); border-radius:50%; width:185px; height:72px; left:50%; top:72%; transform:translate(-50%,-50%) rotate(-17deg); }
+    .glyph-plate::after { width:148px;height:93px; transform:translate(-50%,-50%) rotate(29deg); opacity:.55; }
+    .glyph-mark { position:absolute; left:50%; top:50%; width:6px;height:6px; border-radius:50%; background:var(--species-accent,#5de5b6); box-shadow:0 0 22px 8px color-mix(in srgb,var(--species-accent,#5de5b6) 25%,transparent); transform:translate(-50%,-50%); }
+    .glyph-label { position:absolute; left:9px; bottom:7px; color:#b1c7b7; font:9px ui-monospace,monospace; letter-spacing:.025em; }
+    .footer-brand { position:absolute; left:4.4%; bottom:4.1%; color:rgba(221,239,224,.68); text-transform:uppercase; letter-spacing:.23em; font-size:9px; }
+    .transport { display:grid; grid-template-columns:auto minmax(60px,1fr) auto; align-items:center; gap:14px; padding:16px 3px 14px; }
+    .play-toggle { border:1px solid rgba(185,218,194,.24); border-radius:999px; background:rgba(93,229,182,.1); min-width:76px; height:34px; padding:0 15px; cursor:pointer; color:#d9eee0; font-size:12px; }
+    .play-toggle:hover,.chapter-link:hover { border-color:rgba(143,237,196,.72); background:rgba(93,229,182,.14); }
+    .seek { width:100%; accent-color:#5de5b6; cursor:pointer; }
+    .time-readout { min-width:96px; color:#afc3b5; font:10px ui-monospace,monospace; text-align:right; }
+    .chapter-list { display:flex; align-items:stretch; gap:7px; overflow-x:auto; padding:2px 0 6px; scrollbar-color:#375249 transparent; }
+    .chapter-link { flex:0 0 auto; display:flex; gap:9px; align-items:center; min-height:38px; border:1px solid rgba(187,219,195,.13); border-radius:6px; background:#0c1916; color:#9fb4a4; padding:0 11px; cursor:pointer; font-size:11px; }
+    .chapter-link span:first-child { color:#728e7e; font:10px ui-monospace,monospace; }
+    .chapter-link.is-active { border-color:color-mix(in srgb,var(--species-accent,#5de5b6) 64%,transparent); color:#e4eee4; background:rgba(93,229,182,.09); }
+    .chapter-link.is-active span:first-child { color:var(--species-accent,#5de5b6); }
+    [hidden] { display:none!important; }
+    #error { display:none; position:fixed; z-index:9; inset:auto 14px 14px; max-width:600px; padding:14px 17px; border:1px solid #d88b69; background:#241915; color:#ffe8d9; font:13px/1.4 ui-monospace,monospace; white-space:pre-wrap; }
+    body.has-error #error { display:block; }
+    body.render-mode { width:100%;height:100%;min-width:0;min-height:0;background:transparent;overflow:hidden; }
+    body.render-mode .shell { width:100%;height:100%;padding:0;margin:0; }
+    body.render-mode .masthead,body.render-mode .transport,body.render-mode .chapter-list { display:none; }
+    body.render-mode #stage { width:100vw;height:100vh;aspect-ratio:auto!important;background:transparent; }
+    @media (max-width:740px) {
+      .masthead { align-items:start; flex-direction:column; gap:9px; }
+      .live-status { text-align:left; }
+      .specimen { top:auto; bottom:13%; right:4%; width:55%; min-width:0; padding:11px; }
+      .specimen h1 { font-size:clamp(19px,5.4vw,32px); }
+      .field-note { font-size:10px; }
+      .credit { margin-top:8px; font-size:8px; }
+      .specimen-image { max-height:80px; }
+      .transport { gap:8px; }
+      .play-toggle { min-width:60px; }
+      .time-readout { min-width:81px; font-size:9px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; } }
+    body.render-mode, body.render-mode * { cursor:none!important; }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"/visuals/node_modules/three/build/three.webgpu.js","three/webgpu":"/visuals/node_modules/three/build/three.webgpu.js","three/tsl":"/visuals/node_modules/three/build/three.tsl.js"}}
+  </script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div><p class="edition-title">EPRS · Three Atlas</p><p class="edition-subtitle">One shared signal bus · expandable visual layers · source-aware animal studies</p></div>
+      <div class="live-status" id="live-status" aria-live="polite">Initializing Three.js renderer…</div>
+    </header>
+    <section id="stage" aria-label="Audio-reactive animal atlas">
+      <canvas id="atlas" aria-hidden="true"></canvas>
+      <div class="safe-edge" aria-hidden="true"></div>
+      <div class="topline"><span class="edition-title">Field atlas</span><span>·</span><span id="edition-subtitle" class="edition-subtitle"></span></div>
+      <div class="audio-role" id="audio-role"></div>
+      <article class="specimen" aria-live="polite">
+        <div class="specimen-kicker"><span>Study <span id="chapter-number">01</span> / EPRS</span><span>ANIMAL ATLAS</span></div>
+        <div class="plate-rule"></div>
+        <h1 id="animal-name"></h1>
+        <p class="scientific" id="scientific-name"></p>
+        <p class="field-note" id="field-note"></p>
+        <figure id="specimen-plate" hidden style="margin:0">
+          <img id="specimen-image" class="specimen-image" alt="">
+          <figcaption class="image-caption"><span id="image-label"></span> · <span id="image-credit"></span></figcaption>
+        </figure>
+        <div id="glyph-plate" class="glyph-plate" aria-label="Abstract listening marker, not an animal depiction">
+          <span class="glyph-mark"></span><span id="glyph-label" class="glyph-label"></span>
+        </div>
+        <p id="source-credit" class="credit"></p>
+      </article>
+      <div class="footer-brand">EAT · PLAY · RELAX · SLEEP <span aria-hidden="true">/</span> every animal source labeled in the score</div>
+    </section>
+    <nav class="transport" aria-label="Atlas playback">
+      <button class="play-toggle" id="play-toggle" type="button" aria-pressed="false">Play</button>
+      <input id="seek" class="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Seek through atlas">
+      <output id="time-readout" class="time-readout" for="seek">00:00 / 00:00</output>
+    </nav>
+    <nav class="chapter-list" id="chapter-list" aria-label="Animal chapters"></nav>
+  </main>
+  <div id="error" role="alert"></div>
+  <script>
+    if (new URLSearchParams(location.search).has("render")) document.body.classList.add("render-mode");
+    addEventListener("error", (event) => { document.body.classList.add("has-error"); document.querySelector("#error").textContent = event.message; });
+    addEventListener("unhandledrejection", (event) => { document.body.classList.add("has-error"); document.querySelector("#error").textContent = event.reason?.stack || String(event.reason); });
+  </script>
+  <script type="module" src="/visuals/three-atlas/scene.js"></script>
+</body>
+</html>

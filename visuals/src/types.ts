@@ -25,6 +25,38 @@ export type NaturalHistoryPhotograph = {
   label: string;
 };
 
+/** Optional Three.js overlay description. The renderer validates the complete contract. */
+export type ThreeAtlasChapter = {
+  id: string;
+  label: string;
+  scientificName?: string;
+  startSeconds: number;
+  durationSeconds: number;
+  audioRole: "source-recording" | "photo-study-only" | "none";
+  audioSourceUrl?: string;
+  audioSourceCredit?: string;
+  accent?: string;
+  fieldNote?: string;
+  image?: {
+    path: string;
+    alt: string;
+    creator: string;
+    license: string;
+    sourceUrl: string;
+    sha256: string;
+  };
+};
+
+export type ThreeAtlasExtension = {
+  schema: "eprs.visual.three/v1";
+  output: {width: number; height: number; fps: number; durationSeconds: number};
+  layers: Array<{id: string; kind: string; enabled?: boolean; [setting: string]: unknown}>;
+  chapters: ThreeAtlasChapter[];
+  palette?: {background?: string; accent?: string; glow?: string; ink?: string};
+  finale?: {startSeconds: number; chapterIds: string[]; title?: string};
+  [extension: string]: unknown;
+};
+
 export type VisualSpec = {
   schema: "eprs.visual/v1";
   title: string;
@@ -34,6 +66,7 @@ export type VisualSpec = {
   motif?: VisualMotif;
   cards?: AtlasCard[];
   photographs?: NaturalHistoryPhotograph[];
+  threeAtlas?: ThreeAtlasExtension;
   seed: number;
   palette: [string, string, string, string];
   background: string;
@@ -104,6 +137,7 @@ export const normalizeSpec = (candidate: Partial<VisualSpec>): VisualSpec => {
           : "soft-light",
       }))
       : undefined,
+    threeAtlas: candidate.threeAtlas,
     seed: Number.isInteger(candidate.seed) ? candidate.seed as number : 1,
     palette,
     background: candidate.background || "#090b10",

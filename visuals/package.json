@@ -6,7 +6,11 @@
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts PromptVisual",
     "still": "remotion still src/index.ts PromptVisual",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "three-atlas:preview": "node three-atlas/server.mjs",
+    "three-atlas:render": "node three-atlas/render.mjs",
+    "three-atlas:compose": "node three-atlas/compose.mjs",
+    "three-atlas:test": "node --test three-atlas/test/*.test.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.504",
@@ -17,7 +21,9 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "remotion": "4.0.504",
+    "three": "0.186.1",
     "typescript": "5.9.3",
-    "vgpu": "0.3.1"
+    "vgpu": "0.3.1",
+    "ws": "8.21.0"
   }
 }

@@ -1,0 +1,17 @@
+{
+  "schema": "eprs.vgpu-audio-controls/v1",
+  "description": "Synthetic controls for the open Three Atlas example; not animal recordings.",
+  "method": {"name": "synthetic-smoke-fixture", "fps": 1},
+  "duration_seconds": 64,
+  "frames": [
+    {"index": 0, "time": 0, "energy": 0.16, "onset": 0.02, "bass": 0.24, "mids": 0.17, "highs": 0.38},
+    {"index": 8, "time": 8, "energy": 0.68, "onset": 0.6, "bass": 0.82, "mids": 0.28, "highs": 0.51},
+    {"index": 16, "time": 16, "energy": 0.39, "onset": 0.12, "bass": 0.21, "mids": 0.76, "highs": 0.42},
+    {"index": 24, "time": 24, "energy": 0.81, "onset": 0.88, "bass": 0.68, "mids": 0.59, "highs": 0.87},
+    {"index": 32, "time": 32, "energy": 0.24, "onset": 0.05, "bass": 0.15, "mids": 0.34, "highs": 0.26},
+    {"index": 40, "time": 40, "energy": 0.72, "onset": 0.7, "bass": 0.47, "mids": 0.91, "highs": 0.63},
+    {"index": 48, "time": 48, "energy": 0.43, "onset": 0.18, "bass": 0.55, "mids": 0.36, "highs": 0.76},
+    {"index": 56, "time": 56, "energy": 0.91, "onset": 0.94, "bass": 0.86, "mids": 0.79, "highs": 0.94},
+    {"index": 64, "time": 64, "energy": 0.12, "onset": 0.04, "bass": 0.18, "mids": 0.14, "highs": 0.21}
+  ]
+}
