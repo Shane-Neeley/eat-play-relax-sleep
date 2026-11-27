@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 
 from .beat import Beat, expanded_steps, load, track_active
+from .phrase import analyze_phrases
 
 
 QUALITY_SCHEMA = "eprs.creative-quality/v1"
@@ -96,11 +97,11 @@ def _section_record(beat: Beat, start_bar: int, end_bar: int, *, legacy: bool = 
     }
 
 
-def analyze_beatscript(beat_path: str | Path, *, analysis_version: int = 2) -> dict:
+def analyze_beatscript(beat_path: str | Path, *, analysis_version: int = 3) -> dict:
     """Return deterministic form/risk findings for one BeatScript arrangement."""
     source = Path(beat_path).resolve()
     beat = load(source)
-    if analysis_version not in {1, 2}:
+    if analysis_version not in {1, 2, 3}:
         raise ValueError("Unsupported quality analysis version")
     legacy = analysis_version == 1
     sections = [_section_record(beat, start, end, legacy=legacy) for start, end in _section_boundaries(beat)]
@@ -124,7 +125,8 @@ def analyze_beatscript(beat_path: str | Path, *, analysis_version: int = 2) -> d
             "remainder": len(track.steps) % beat.steps_per_bar,
         }
         for track in beat.tracks
-        if len(track.steps) >= beat.steps_per_bar and len(track.steps) % beat.steps_per_bar
+        if (len(track.steps) >= beat.steps_per_bar and len(track.steps) % beat.steps_per_bar)
+        or (analysis_version >= 3 and len(track.steps) < beat.steps_per_bar and beat.steps_per_bar % len(track.steps))
     ]
 
     checks = {
@@ -144,12 +146,17 @@ def analyze_beatscript(beat_path: str | Path, *, analysis_version: int = 2) -> d
     unfamiliar_meter = beat.meter != (4, 4) if legacy else beat.meter not in _FAMILIAR_METERS
     if unfamiliar_meter:
         risk_flags.append("odd_or_unfamiliar_meter_requires_human_approval")
+    if analysis_version >= 3 and alignment_warnings:
+        risk_flags.append("pattern_lengths_drift_across_bars")
     if alignment_warnings and unfamiliar_meter:
         risk_flags.append("odd_meter_pattern_lengths_do_not_align_to_bar_grid")
     if beat.duration > 150:
         risk_flags.append("long_form_requires_evidence_of_sustained_attention")
     if not any(track.kind == "notes" for track in beat.tracks):
         risk_flags.append("no_melodic_identity_lane")
+    phrases = analyze_phrases(beat) if analysis_version >= 3 else None
+    if phrases and (phrases["unchanged_cycles"] or phrases["unchanged_lanes"]):
+        risk_flags.append("unchanged_phrase_cycles_review_payoff")
     if hard_failures:
         risk_flags.append("form_check_failed")
 
@@ -173,6 +180,7 @@ def analyze_beatscript(beat_path: str | Path, *, analysis_version: int = 2) -> d
         "risk_flags": risk_flags,
         "alignment_warnings": alignment_warnings,
         "sections": sections,
+        **({"phrases": phrases} if phrases is not None else {}),
         "metrics": {
             "section_count": len(sections),
             "state_change_count": transitions,
@@ -247,7 +255,7 @@ def verify_creative_quality(song: str | Path, report: str | Path) -> tuple[Path,
     # Frozen v1 evidence retains its original interpretation; new reports use
     # sounding pitches, active regions and familiar compound meters.
     expected = analyze_beatscript(source, analysis_version=record.get("analysis_version", 1))
-    for key in ("arrangement", "checks", "hard_failures", "risk_flags", "alignment_warnings", "sections", "metrics", "score", "auto_publish_eligible", "decision"):
+    for key in ("arrangement", "phrases", "checks", "hard_failures", "risk_flags", "alignment_warnings", "sections", "metrics", "score", "auto_publish_eligible", "decision"):
         if record.get(key) != expected.get(key):
             raise ValueError(f"creative quality {key} does not match its BeatScript source")
     approval = record.get("human_approval")

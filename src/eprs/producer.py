@@ -50,6 +50,29 @@ def _write(path: Path, record: dict) -> None:
     temporary.replace(path)
 
 
+def _package_concept(song: Path, concept: dict) -> dict:
+    """Use the final song concept when planning started before source intake.
+
+    Daily runs intentionally start animal songs with an empty source list, then
+    bind the selected recording during production.  Packaging must consume that
+    final, song-local declaration rather than treating the planning snapshot as
+    an empty-source release.
+    """
+    final_path = song / "code" / "concept-final.json"
+    if not final_path.is_file():
+        return concept
+    try:
+        final = _read(final_path)
+    except (OSError, ValueError):
+        return concept
+    animal_audio = final.get("animal_audio")
+    if isinstance(animal_audio, dict) and animal_audio.get("required") is True:
+        merged = dict(concept)
+        merged["animal_audio"] = animal_audio
+        return merged
+    return concept
+
+
 def _inside(root: Path, value: str) -> Path:
     path = (root / value).resolve()
     if not path.is_relative_to(root.resolve()):
@@ -383,9 +406,11 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
     root = Path(root).resolve()
     with _lock(root) as directory:
         record = _read(_inside(directory / "runs", f"{key}.json"))
-        if record["token"] != token or record["stage"] != "package":
-            raise ValueError("Package requires the owner token and package stage")
+        if record["token"] != token or record["stage"] not in {"package", "hold", "complete"}:
+            raise ValueError("Package requires the owner token and package, recoverable hold, or complete stage")
         song = _inside(root, record["song"])
+        concept = _package_concept(song, record["concept"])
+        record["concept"] = concept
         for event in record["events"]:
             for item in event["artifacts"]:
                 file = _inside(song, item["path"])
@@ -427,7 +452,7 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
             if role == "video" and not {"audio", "video"}.issubset({s["codec_type"] for s in probe["streams"]}):
                 raise ValueError("Package video must contain both picture and audio")
             media[role] = {"file": file, "probe": probe, "sha256": item["sha256"]}
-        animal_presence = verify_animal_presence(song, record["concept"].get("animal_audio"), media["master"]["file"])
+        animal_presence = verify_animal_presence(song, concept.get("animal_audio"), media["master"]["file"])
         durations = [float(item["probe"]["format"]["duration"]) for item in media.values()]
         if abs(durations[0] - durations[1]) > 0.15:
             raise ValueError("Master/video durations do not match")
@@ -449,7 +474,7 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
             _write(temporary / "release.json", {
                 "animal_presence": animal_presence,
                 "schema": "eprs.producer-package/v1", "created_at": _now(),
-                "key": key, "concept": record["concept"], "outputs": outputs,
+                "key": key, "concept": concept, "outputs": outputs,
                 "soundtrack_correlation": correlation,
                 "review": {"path": "review.json", "sha256": sha256(temporary / "review.json"),
                            "reviewer_type": assessment["reviewer_type"], "method": assessment["method"],
@@ -457,6 +482,17 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
                 "publication": {"performed": False, "authorization_inferred": False},
             })
             temporary.rename(final)
+            record["events"].append({
+                "at": _now(),
+                "from": record["stage"],
+                "to": "complete",
+                "note": "Package verified and finalized; publish the resulting package when the current user has authorized public release.",
+                "artifacts": [
+                    {"path": "FINAL/" + key + "/release.json", "sha256": sha256(final / "release.json")},
+                ],
+            })
+            record["stage"] = "complete"
+            _write(_inside(directory / "runs", f"{key}.json"), record)
         except BaseException:
             shutil.rmtree(temporary)
             raise

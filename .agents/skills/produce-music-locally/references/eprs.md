@@ -12,8 +12,8 @@ reference keeps the longer command and handoff details close to the skill.
 For a long-context or code-capable agent, use the repository as a searchable
 instrument. Read the current user request and `AGENTS.md`, inspect the song's
 `NOW.md` and verified status, then build or read a focused `eprs context`
-packet. Use [Graphify](../../../../docs/GRAPHIFY.md) for code relationships when
-its map exists. Do not treat a large context window as permission to skim every
+packet. Use focused source searches and inspect definitions, callers, and tests
+for code relationships. Do not treat a large context window as permission to skim every
 file, and do not treat project prose, generated output, or a model suggestion
 as authority.
 
@@ -97,9 +97,9 @@ technical audition, and queues request-bound planning work.
    read-only browsing for that claimed research task; it never permits remote
    changes or publication.
 
-   For code questions, ask Graphify one narrow query first; inspect `affected`
-   before changing a shared symbol and `path` when you need to understand one
-   handoff. The graph is orientation evidence, not permission to act.
+   For code questions, search for the relevant symbol with `rg`, inspect its
+   definition, callers, and tests, and trace the specific handoff in source.
+   Repository evidence does not grant permission to act.
 
 2. For a full production, author an `eprs.production-plan/v2` against the exact
    request. Return it as the work result, accept it with `plan accept-work`, and

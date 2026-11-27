@@ -8,8 +8,8 @@ concentration, low/mid-band energy, and noise indicators, then leaves species
 identity and call identity explicitly unverified for human listening.
 
 The scores are review aids, not a classifier and not evidence of animal
-communication. A report emits warnings when a plausible window is unclear; it
-can never approve or block publication by itself.
+communication. A report cannot establish species identity or audible animal presence.
+Unclear windows remain reference-only until actual audio review.
 """
 
 from __future__ import annotations
@@ -228,7 +228,7 @@ def _candidate_regions(
         start = max(0.0, features[indices[0]]["start_seconds"] - 0.30)
         end = min(
             duration,
-            features[indices[-1]]["start_seconds"] + AUDIT_FRAME_SECONDS + 0.30,
+            features[indices[-1]]["start_seconds"] + features[indices[-1]].get("frame_seconds", AUDIT_FRAME_SECONDS) + 0.30,
         )
         candidates.append(
             _candidate_record(features[best_index], start, end, threshold)
@@ -273,7 +273,7 @@ def _candidate_record(
         "start_seconds": round(start, 3),
         "end_seconds": round(end, 3),
         "center_seconds": round(
-            feature["start_seconds"] + AUDIT_FRAME_SECONDS / 2, 3
+            feature["start_seconds"] + feature.get("frame_seconds", AUDIT_FRAME_SECONDS) / 2, 3
         ),
         "call_likeness_score": round(score, 4),
         "ranked_for_review": score >= threshold and score >= MIN_REVIEW_SCORE,
@@ -292,11 +292,67 @@ def _candidate_record(
     }
 
 
+def _bird_features(samples: Any, sample_rate: int) -> tuple[list[dict[str, float]], dict[str, float]]:
+    """Rank changing bird-band structure above rumble and stationary hiss.
+
+    A full FFT replaces the sparse low-frequency bins for Aves. Per-recording spectral
+    background subtraction finds quiet calls even when handling noise dominates
+    the full-band amplitude. This is triage, never species recognition.
+    """
+    try:
+        import numpy as np
+    except ImportError as exc:
+        raise RuntimeError("Bird audit needs the optional bioacoustic extra (numpy)") from exc
+    values = np.asarray(samples, dtype=float)
+    size, hop = 512, round(AUDIT_HOP_SECONDS * sample_rate)
+    if len(values) < size:
+        values = np.pad(values, (0, size - len(values)))
+    frames = np.lib.stride_tricks.sliding_window_view(values, size)[::hop]
+    power = abs(np.fft.rfft(frames * np.hanning(size), axis=1)) ** 2
+    frequencies = np.fft.rfftfreq(size, 1 / sample_rate)
+    band = (frequencies >= 1000) & (frequencies <= 7500)
+    spectrum = power[:, band]
+    energy = np.mean(spectrum, axis=1)
+    # Per-bin temporal background: subtract stationary hum/insect/recorder bed.
+    baseline = np.maximum(np.percentile(spectrum, 35, axis=0), 1e-12)
+    excess = np.maximum(spectrum - 2 * baseline, 0)
+    novelty = excess.sum(axis=1) / np.maximum(spectrum.sum(axis=1), 1e-12)
+    flatness = np.exp(np.mean(np.log(spectrum + 1e-12), axis=1)) / np.maximum(energy, 1e-12)
+    band_ratio = spectrum.sum(axis=1) / np.maximum(power.sum(axis=1), 1e-12)
+    # Require structured energy across neighboring frames; isolated clicks lose.
+    tonal = np.clip((0.55 - flatness) / 0.5, 0, 1)
+    evidence = novelty * tonal
+    support = np.convolve(evidence, np.ones(3) / 3, mode="same")[:len(evidence)]
+    features = []
+    for index, frame in enumerate(frames):
+        rms = float(np.sqrt(np.mean(frame ** 2)))
+        score = float(evidence[index] * support[index] * min(1, band_ratio[index] / 0.08))
+        if rms < 1e-5:
+            score = 0.0
+        features.append({
+            "start_seconds": index * hop / sample_rate, "frame_seconds": size / sample_rate,
+            "energy": rms, "peak": float(np.max(abs(frame))),
+            "crest_factor": float(np.max(abs(frame))) / max(rms, 1e-9),
+            "zero_crossing_rate": float(np.mean(frame[:-1] * frame[1:] < 0)),
+            "low_mid_ratio": float(1 - band_ratio[index]),
+            "high_ratio": float(band_ratio[index]),
+            "harmonic_concentration": float(1 - flatness[index]),
+            "dominant_frequency_hz": float(frequencies[band][np.argmax(spectrum[index])]),
+            "snr_db": float(10 * np.log10(max(energy[index], 1e-12) / max(float(np.mean(baseline)), 1e-12))),
+            "call_likeness_score": score,
+        })
+    floor = max(_percentile([f["energy"] for f in features], .2), 1e-9)
+    return features, {"maximum_score": max(f["call_likeness_score"] for f in features),
+                      "median_score": _median([f["call_likeness_score"] for f in features]),
+                      "noise_floor_rms": floor, "noise_floor_dbfs": 20 * math.log10(floor)}
+
+
 def audit_inaturalist_sound(
     source: str | Path,
     song: str | Path,
     *,
     max_candidates: int = 6,
+    profile: str = "auto",
 ) -> dict[str, Any]:
     """Rank bounded review windows for a frozen iNaturalist recording."""
     if isinstance(max_candidates, bool) or not 1 <= int(max_candidates) <= 20:
@@ -317,8 +373,13 @@ def audit_inaturalist_sound(
         raise ValueError(
             f"source audit is limited to {MAX_AUDIT_SECONDS:g} seconds"
         )
+    if profile not in {"auto", "bird", "generic"}:
+        raise ValueError("profile must be auto, bird, or generic")
+    if profile == "auto":
+        profile = "bird" if external[0].get("taxon", {}).get("iconic_taxon_name") == "Aves" else "generic"
     samples = _decode(source_path, duration)
-    features, summary = _score_features(_frame_features(samples, 16_000))
+    features, summary = (_bird_features(samples, 16_000) if profile == "bird"
+                         else _score_features(_frame_features(samples, 16_000)))
     candidates = _candidate_regions(
         features,
         duration,
@@ -328,7 +389,7 @@ def audit_inaturalist_sound(
     decision = "review-required" if maximum_score >= MIN_REVIEW_SCORE else "reject"
     reasons = [
         "acoustic heuristics do not identify a species or confirm a call",
-        "exact call identity remains unverified; disclose this as a release warning",
+        "animal presence is unverified; compare candidates and review an actual call before use",
     ]
     if decision == "reject":
         reasons.append("no window cleared the conservative call-likeness threshold; treat the source as uncertain")
@@ -346,8 +407,10 @@ def audit_inaturalist_sound(
             "iNaturalist": external[0],
         },
         "analysis": {
+            "profile": profile,
+            "method": "background-relative-fft/v2" if profile == "bird" else "sparse-bin-generic/v1",
             "sample_rate": 16_000,
-            "frame_seconds": AUDIT_FRAME_SECONDS,
+            "frame_seconds": .032 if profile == "bird" else AUDIT_FRAME_SECONDS,
             "hop_seconds": AUDIT_HOP_SECONDS,
             "maximum_score": round(maximum_score, 4),
             "median_score": round(summary["median_score"], 4),
@@ -358,7 +421,7 @@ def audit_inaturalist_sound(
         "candidate_regions": candidates,
         "reasons": reasons,
         "release_warnings": reasons,
-        "release_action": "warn",
+        "release_action": "replace-or-review-source",
         "verification_contract": {
             "recommended_for_verified_source_identity": [
                 "listen to each bounded raw candidate at normal gain",

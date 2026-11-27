@@ -1,9 +1,12 @@
 # Graphify architecture map
 
+Graphify is retired from the agent workflow. Navigate with focused source
+searches and inspect definitions, callers, and tests. The commands below are
+retained as reference for previously generated maps.
+
 EPRS keeps a local Graphify map at `graphify-out/`. The directory is ignored
 because the map is a derived inspection surface, not song or source-of-truth
-data. Use it to navigate the repository before changing a cross-cutting
-contract, and refresh it after an agent wave.
+data.
 
 ## The small operating loop
 

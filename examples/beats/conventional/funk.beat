@@ -1,0 +1,14 @@
+# Conventional groove starter: add a hook and author the full song.
+title "funk — conventional rhythm study"
+tempo 108
+meter 4/4
+resolution 16
+bars 8
+swing 0.5
+seed 7
+
+track kick | X..x......X...x. | X..x......X...x. | X..x......X...x. | X..x..g...X..x.. | X..x......X...x. | X..x......X...x. | X..x......X...x. | X..x..g...X..x.. | ; gain=.8
+track backbeat | ....X..g.g..X... | ....X..g.g..X... | ....X..g.g..X... | ....X..g.g..X... | ....X..g.g..X... | ....X..g.g..X... | ....X..g.g..X... | ....X..g.g..X... | ; kind=snare gain=.48 offset_ms=0
+track hat | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXgxg | XgxgXgxgXgxgXg.. | ; gain=.12 pan=-.12
+track phrase_fill | ................ | ................ | ................ | ................ | ................ | ................ | ................ | ..............xg | ; kind=tom gain=.20 pan=.10
+notes bass | E1 . . E1 . . . . . . E1 . . . E1 . E1 . . E1 . . . . . . E1 . . . E1 . E1 . . E1 . . . . . . E1 . . . E1 . E1 . . E1 . . . . . . E1 . . E1 . . E1 . . E1 . . . . . . E1 . . . E1 . E1 . . E1 . . . . . . E1 . . . E1 . E1 . . E1 . . . . . . E1 . . . E1 . E1 . . E1 . . . . . . E1 . . E1 . . | ; voice=bass gain=.32 length=.9

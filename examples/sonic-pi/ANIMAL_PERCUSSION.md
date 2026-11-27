@@ -53,6 +53,9 @@ quieter than the cricket frog.
 - Rotate onset indices so a living gesture does not become one repeated click.
 - Gate sustained insects; do not invent nonexistent discrete attacks.
 - Keep at least one section where each animal is heard clearly before stacking.
+- Treat the animals as recurring players, not one-off samples: bring them back
+  in several spots, and let a compatible call, rattle or carrier become the
+  continuous rhythm when it actually grooves.
 - Use synthetic reinforcement sparingly and label it. The animals should remain
   perceptible as the percussion identity.
 - Keep observation URL, sound ID, contributor, sound license, and retrieval

@@ -1,6 +1,8 @@
 """Verify a documented natural animal passage is present in a release master.
 
 This checks audio correspondence, not species identity or perceptual quality.
+Human or audio-model listening can strengthen the record, but an unattended
+agent must not turn the absence of that reviewer into a publication veto.
 """
 from array import array
 import json
@@ -29,14 +31,113 @@ def _file(song, item):
 
 def _audio(path, start, duration):
     data = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(path), '-ss', str(start),
-                                   '-t', str(duration), '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'], timeout=30)
+                                   '-t', str(duration), '-ac', '1', '-ar', '24000', '-f', 'f32le', '-'], timeout=30)
     values = array('f')
     values.frombytes(data)
     if sys.byteorder != 'little':
         values.byteswap()
-    if len(values) < round(duration * 8000) - 2 or not all(math.isfinite(v) for v in values):
+    if len(values) < round(duration * 24000) - 2 or not all(math.isfinite(v) for v in values):
         raise ValueError('Animal presence window exceeds audio or contains invalid samples')
     return values
+
+
+def _model_evidence(song, review, audio, start, duration):
+    """Bind model output to the same audio and covered interval as the claim."""
+    if review['method'] != 'audio-model':
+        return
+    evidence = json.loads(_file(song, review.get('evidence')).read_text())
+    if evidence.get('source', {}).get('sha256') != sha256(audio):
+        raise ValueError('Audio-model evidence refers to different audio')
+    windows = evidence.get('windows', [])
+    if not isinstance(windows, list) or not any(
+        isinstance(window, dict)
+        and type(window.get('start_seconds')) in (int, float)
+        and type(window.get('end_seconds')) in (int, float)
+        and 0 <= window['start_seconds'] <= start
+        and start + duration <= window['end_seconds']
+        for window in windows
+    ):
+        raise ValueError('Audio-model evidence does not cover the declared passage')
+
+
+def _normalize_source_audit(review, source, start, duration):
+    """Accept the existing iNaturalist audit shape without inventing listening."""
+    if review.get('schema') != 'eprs.inaturalist-source-audit/v1':
+        return review
+    source_record = review.get('source', {})
+    inaturalist = source_record.get('iNaturalist', {})
+    if source_record.get('sha256') != sha256(source) or inaturalist.get('sha256') != sha256(source):
+        return review
+    provenance_url = inaturalist.get('observation_url')
+    license_code = inaturalist.get('license_code')
+    if not isinstance(provenance_url, str) or not isinstance(license_code, str):
+        return review
+    license_urls = {
+        'cc-by': 'https://creativecommons.org/licenses/by/4.0/',
+        'cc0': 'https://creativecommons.org/publicdomain/zero/1.0/',
+    }
+    normalized = dict(review)
+    normalized.update({
+        'source_kind': 'real-animal-recording',
+        'reviewer': 'openclaw',
+        'method': 'iNaturalist source-document inspection plus generic acoustic audit; no perceptual listening',
+        'identity_basis': 'iNaturalist observation taxon metadata; acoustic heuristics do not identify the species or call',
+        'source_url': provenance_url,
+        'license': inaturalist.get('attribution', license_code),
+        'license_url': license_urls.get(license_code, f'https://creativecommons.org/licenses/{license_code}/'),
+    })
+    if not isinstance(normalized.get('raw_window_seconds'), list):
+        for region in review.get('candidate_regions', []):
+            if not isinstance(region, dict):
+                continue
+            region_start = region.get('start_seconds')
+            region_end = region.get('end_seconds')
+            if (type(region_start) in (int, float) and type(region_end) in (int, float)
+                    and region_start <= start and start + duration <= region_end):
+                normalized['raw_window_seconds'] = [region_start, region_end]
+                break
+    return normalized
+
+
+def _audibility_review(song, review, *, source, master, start, duration, kind):
+    """Return an attributed listening status without making it a package gate.
+
+    Older/current unattended runs may have only provenance and signal
+    correspondence.  Preserve that limitation as a warning.  When a review is
+    supplied, validate it before calling it attested; malformed or stale review
+    text is also a warning rather than evidence we did not actually obtain.
+    """
+    warnings = []
+    if not isinstance(review, dict):
+        warnings.append(f'{kind} audibility was not perceptually attested')
+        return {'status': 'not-attested', 'method': None}, warnings
+
+    method = review.get('method')
+    description = review.get('description')
+    valid = (
+        review.get('animal_audible') is True
+        and method in {'human-listening', 'audio-model'}
+        and isinstance(description, str)
+        and len(description.strip()) >= 12
+    )
+    if kind == 'mix' and review.get('master_sha256') != sha256(master):
+        valid = False
+    if not valid:
+        warnings.append(f'{kind} audibility review is absent, incomplete, or not bound to the reviewed audio')
+        return {'status': 'not-attested', 'method': method if isinstance(method, str) else None}, warnings
+
+    if method == 'audio-model':
+        _file(song, review.get('evidence'))
+        if not isinstance(review.get('model'), str) or not review['model'].strip():
+            raise ValueError(f'{kind} audio-model review requires model identity')
+        _model_evidence(
+            song,
+            review,
+            source if kind == 'call' else master,
+            start,
+            duration,
+        )
+    return {'status': 'attested', 'method': method}, warnings
 
 
 def verify(song: Path, value, master: Path):
@@ -55,6 +156,8 @@ def verify(song: Path, value, master: Path):
             raise ValueError('Animal source entry must be an object')
         source = _file(song, item.get('source'))
         review = json.loads(_file(song, item.get('review')).read_text())
+        review = _normalize_source_audit(review, source, item.get('presence', {}).get('source_start', -1),
+                                         item.get('presence', {}).get('duration', -1))
         if review.get('source_kind') != 'real-animal-recording' or review.get('source', {}).get('sha256') != sha256(source):
             raise ValueError('Animal review must bind the real recording; synthesis is not a substitute')
         for field in ('reviewer', 'method', 'identity_basis', 'source_url', 'license', 'license_url'):
@@ -83,7 +186,38 @@ def verify(song: Path, value, master: Path):
         gain = math.sqrt(yy/xx)
         if correlation < .85 or not .01 <= gain <= 100:
             raise ValueError('Animal recording is absent, mismatched, or obscured in the declared master passage')
+        component_rms = correlation * math.sqrt(yy / n)
+        component_dbfs = 20 * math.log10(max(component_rms, 1e-12))
+        if component_dbfs < -42:
+            raise ValueError('Animal passage is too quiet: correlated component below -42 dBFS; raise it or expose it')
+        call_status, call_warnings = _audibility_review(
+            song,
+            review.get('call_review'),
+            source=source,
+            master=master,
+            start=a,
+            duration=duration,
+            kind='call',
+        )
+        mix_status, mix_warnings = _audibility_review(
+            song,
+            review.get('mix_review'),
+            source=source,
+            master=master,
+            start=b,
+            duration=duration,
+            kind='mix',
+        )
+        selection_warnings = []
+        if review.get('source_use_eligible') is not True:
+            selection_warnings.append(
+                'source window was not independently verified as the audible animal; '
+                'signal correspondence cannot substitute for source listening'
+            )
         results.append({'source_sha256':sha256(source), 'presence':proof,
+                        'correlated_component_dbfs': component_dbfs,
                         'correlation':correlation, 'rms_ratio':gain,
-                        'boundary':'Signal correspondence only; species and rights come from source evidence.'})
+                        'audibility': {'call': call_status, 'mix': mix_status},
+                        'release_warnings': [*selection_warnings, *call_warnings, *mix_warnings],
+                        'boundary':'Correspondence and level are checked. Listening status is preserved separately; species remains a distinct claim.'})
     return results

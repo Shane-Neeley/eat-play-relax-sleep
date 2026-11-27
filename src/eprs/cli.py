@@ -42,6 +42,7 @@ from .frontier import load_frontier_watch
 from .groove import create_groove_development, review_groove, verify_groove_development
 from .harness import create_song_run
 from .interchange import prepare_daw_interchange, verify_daw_interchange
+from .animal_candidates import prepare_candidates
 from .inaturalist_audio import download_inaturalist_sound
 from .inaturalist_photo import download_inaturalist_photo
 from .inaturalist_study import study_inaturalist_sound
@@ -159,6 +160,8 @@ def parser() -> argparse.ArgumentParser:
     commands = root.add_subparsers(dest="command", required=True)
     from .library import configure_parser as configure_library_parser
     configure_library_parser(commands.add_parser("library", help="Grow and search a local sound library"))
+    from .patterns import configure_parser as configure_patterns
+    configure_patterns(commands)
     from .producer import add_parser
     add_parser(commands)
     jev = commands.add_parser(
@@ -624,6 +627,12 @@ def parser() -> argparse.ArgumentParser:
     inaturalist_study.add_argument("--scale", default="minor-pentatonic")
     inaturalist_study.add_argument("--tempo-bpm", type=float)
     inaturalist_study.add_argument("--note", default="")
+    candidates = inaturalist_commands.add_parser("candidates", help="Compare several rights-compatible animal recordings and export raw auditions")
+    candidates.add_argument("taxon_id", type=int)
+    candidates.add_argument("--song", required=True)
+    candidates.add_argument("--out", required=True, help="New song-relative notes directory")
+    candidates.add_argument("--limit", type=int, default=4)
+    candidates.add_argument("--profile", choices=["auto", "bird", "generic"], default="auto")
     inaturalist_audit = inaturalist_commands.add_parser(
         "audit",
         help="Rank bounded raw-audio windows before a human verifies the named call",
@@ -638,6 +647,7 @@ def parser() -> argparse.ArgumentParser:
         help="Optional JSON report destination; existing files are never overwritten",
     )
     inaturalist_audit.add_argument("--max-candidates", type=int, default=6)
+    inaturalist_audit.add_argument("--profile", choices=["auto", "bird", "generic"], default="auto")
     inaturalist_verify = inaturalist_commands.add_parser(
         "verify-window",
         help="Record a human listening attestation for one ranked raw-audio window",
@@ -1444,6 +1454,13 @@ def _run_main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, indent=2))
             if isinstance(result, dict) and result.get("errors"):
                 return 2
+        elif args.command == "patterns":
+            from .patterns import catalog, write_pattern
+            if args.patterns_command == "list":
+                print(json.dumps(catalog(), indent=2))
+            else:
+                print(write_pattern(args.name, args.out, bars=args.bars, tempo=args.tempo,
+                                    bass_note=args.bass_note, drums_only=args.drums_only))
         elif args.command == "produce":
             from .producer import run
             print(json.dumps(run(args), indent=2))
@@ -1769,11 +1786,15 @@ def _run_main(argv: list[str] | None = None) -> int:
                     "sound_id": record["source"]["iNaturalist"].get("sound_id"),
                     "creative_domains": sorted(record["creative_map"]),
                 }, indent=2))
+            elif args.inaturalist_command == "candidates":
+                print(json.dumps(prepare_candidates(args.taxon_id, args.song, args.out,
+                                                   limit=args.limit, profile=args.profile), indent=2))
             elif args.inaturalist_command == "audit":
                 report = audit_inaturalist_sound(
                     args.source,
                     args.song,
                     max_candidates=args.max_candidates,
+                    profile=args.profile,
                 )
                 if args.out:
                     report_path = write_source_audit_report(

@@ -136,3 +136,37 @@ class SourceAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class BirdAuditRegressionTests(unittest.TestCase):
+    def test_rumble_static_and_clicks_cannot_beat_quiet_chirp(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('optional numpy required')
+        from eprs.source_audit import _bird_features
+        rate = 16000
+        time = np.arange(4 * rate) / rate
+        rng = np.random.default_rng(42)
+        rumble = .2 * np.sin(2 * np.pi * 180 * time)
+        static = rng.normal(0, .003, len(time))
+        click = np.zeros_like(time)
+        click[rate // 2] = .9
+        for noise in (rumble, static, click, np.zeros_like(time)):
+            _, summary = _bird_features(noise, rate)
+            self.assertLess(summary['maximum_score'], MIN_REVIEW_SCORE)
+        active = (time > 2) & (time < 2.7)
+        chirp = .04 * np.sin(2 * np.pi * (1800 * time + 350 * time ** 2)) * active
+        features, _ = _bird_features(rumble + static + click + chirp, rate)
+        best = max(features, key=lambda row: row['call_likeness_score'])
+        self.assertGreater(best['call_likeness_score'], MIN_REVIEW_SCORE)
+        self.assertTrue(2 <= best['start_seconds'] <= 2.7)
+
+    def test_short_silence_and_stationary_insect_tone_remain_unverified(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('optional numpy required')
+        from eprs.source_audit import _bird_features
+        for audio in (np.zeros(10), .1 * np.sin(2 * np.pi * 3200 * np.arange(32000) / 16000)):
+            _, summary = _bird_features(audio, 16000)
+            self.assertLess(summary['maximum_score'], MIN_REVIEW_SCORE)

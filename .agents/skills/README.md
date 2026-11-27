@@ -1,4 +1,4 @@
-# Shared agent skills
+# Project-local agent skills
 
 This directory contains reusable, project-local skills for contributors and agents.
 Each skill keeps its trigger and workflow in `SKILL.md`; optional `agents/`,
@@ -7,6 +7,9 @@ Each skill keeps its trigger and workflow in `SKILL.md`; optional `agents/`,
 Keep repository-specific knowledge here and keep machine paths, credentials,
 private project context, and user-specific defaults out. Forks may replace or
 extend these workflows without changing the core application.
+
+This is the canonical home for `produce-music-locally`. Keep it in EPRS's
+project-local skill discovery rather than the user's general shared catalogue.
 
 For the public, progressively disclosed route, start with the
 [documentation map](../../docs/README.md) or the

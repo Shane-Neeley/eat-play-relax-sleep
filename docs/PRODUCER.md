@@ -2,8 +2,9 @@
 
 EPRS coordinates a producer working across musical tools. The agent makes
 creative decisions; software renders them; evidence describes what happened.
-Daily and on-demand work use the same front door. Production is an opportunity
-to make a good song, not a quota to publish anything that renders.
+Daily and on-demand work use the same front door. Once a build passes its
+rights, privacy, metadata and technical checks, publication is the default;
+non-hard creative uncertainty is disclosed in the release warnings.
 
 Read [SOUL and musical memory](SOUL_AND_MEMORY.md) before authoring. Every
 generation carries SOUL as headspace and uses relevant song lessons; keep the
@@ -44,7 +45,12 @@ New concepts also require `animal_audio: {"required": false}` for songs with
 no animal subject, or `animal_audio: {"required": true, "sources": []}` while
 planning an animal song. Every animal song needs real recorded animal audio;
 fill its source evidence before packaging. See [the animal-source release
-contract](ANIMAL_AUDIO_RELEASE.md).
+contract](ANIMAL_AUDIO_RELEASE.md). Compare multiple candidate recordings and
+review the actual call before arrangement; metadata is not audible presence.
+Use [phrase craft](PHRASE_CRAFT.md) to design a landing rather than fill bars.
+Do not spend the animal source as a single cameo. Place several recognizable
+animal moments in different parts of the form, and when the source supports it,
+let chopped/gated/looped animal derivatives become part of the groove.
 
 The concept is an object with six nonempty authored fields: `engine`,
 `composition`, `groove`, `sound_world`, `form`, and `visual`. Describe actual
@@ -69,6 +75,11 @@ another agent must explicitly hold it with a reason before starting a new run.
 There is no silent expiry and no implicit second upload on retry.
 
 ## Make the music
+
+Default to a familiar pocket. `eprs patterns list` and `eprs patterns write`
+provide editable conventional drum/bass starters; see
+[conventional rhythms](CONVENTIONAL_RHYTHMS.md). Keep the anchor stable while
+developing the song, and treat repetition warnings as review prompts.
 
 Search `eprs library search` for reusable material before acquiring more. Record
 missing sounds with `eprs library need`; add new recordings with provenance and
@@ -127,10 +138,11 @@ DAW returns, sample instruments and optional model lanes remain available.
 
 Stages are `sketch → arrange → mix → picture → package → complete`; `hold` is
 available from any active stage. Each transition freezes nonempty song-relative
-artifacts and verifies all prior evidence has not changed. This is coordination
-and audit, not proof of creative quality or authorization. Completion means the
-production work is complete, not necessarily published. Publication needs its
-own receipt from the platform, including verified visibility and media identity.
+artifacts and verifies all prior evidence has not changed. A prior hold is
+recoverable when the build is now complete; `produce package` can finish and
+finalize it. This is coordination and audit, not proof of creative quality or
+authorization. Publication still needs its platform receipt, including verified
+visibility and media identity.
 
 Review records must say who or what reviewed which bytes and by which method.
 Score analysis, full decoding, measurements, frame sampling, model listening
@@ -168,10 +180,12 @@ non-overlapping ownership days across producers. Both must claim through this
 command. On-demand requests use a distinct run key and the same lock.
 
 Separate production from weekly research and channel analysis. Daily work need
-not discover a new paper, install a new model, modify the codebase, or publish
-to keep a streak. Record warnings and continue when uncertainty is non-hard;
-record a precise hold and repair only for rights, privacy, technical,
-authentication, platform or policy failures.
+not discover a new paper, install a new model or modify the codebase. Record
+non-hard uncertainty as release warnings and continue to package and publish.
+Do not hold a completed build because a human/audio-model audition was
+unavailable. Stop only for a concrete rights, privacy, authentication,
+platform, policy, missing-file or decode failure, and preserve the exact
+failure for the next run.
 
 For releases, preregister one audience hypothesis and a comparable baseline.
 Review at 48 hours and seven days using watch duration, retention, traffic
@@ -215,8 +229,9 @@ read as warnings for older reviews. Earlier runs/packages retain their contract.
 
 Explain why the selected sketch serves the premise, where its musical identity
 returns or changes, and what the final revision improved. Animal audio can be a
-lead, environment, percussion, duet partner or narrative event; identify its
-actual role and verified raw window. A list of taxa alone is not integration.
+lead, environment, percussion, duet partner, continuous rhythmic layer or
+narrative event; identify its actual role, verified raw window, and recurring
+placements. A list of taxa alone is not integration.
 For lyrics, follow a character, place, desire or turn in the story; scientific
 facts can enrich the scene without turning it into an inventory. Singing and
 cloning are available lanes when rights and consent are established.

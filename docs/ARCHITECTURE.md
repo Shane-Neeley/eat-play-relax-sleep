@@ -39,7 +39,7 @@ For an arriving context-capable agent, the architecture is a decision path:
 intent → declared source/evidence → one bounded experiment → technical checks →
 listening or viewing decision → next experiment. `eprs context` and the
 request's `input_routes` make that path recoverable without embedding binary
-media. Routes, adapter fits, measurements, generated notes, and Graphify
+media. Routes, adapter fits, measurements, generated notes, and derived
 relationships are orientation evidence; they help select the next question but
 never become authority to operate a tool or call a result approved.
 

@@ -1,0 +1,14 @@
+# Conventional groove starter: add a hook and author the full song.
+title "boom-bap — conventional rhythm study"
+tempo 92
+meter 4/4
+resolution 16
+bars 8
+swing 0.5
+seed 7
+
+track kick | X.....x...X..... | X.....x...X..... | X.....x...X..... | X.....x...X...x. | X.....x...X..... | X.....x...X..... | X.....x...X..... | X.....x...X...x. | ; gain=.8
+track backbeat | ....X.......X... | ....X.......X... | ....X.......X... | ....X.......X... | ....X.......X... | ....X.......X... | ....X.......X... | ....X.......X... | ; kind=snare gain=.48 offset_ms=9
+track hat | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x.g. | x.g.x.g.x.g.x... | ; gain=.12 pan=-.12
+track phrase_fill | ................ | ................ | ................ | ................ | ................ | ................ | ................ | ..............xg | ; kind=tom gain=.20 pan=.10
+notes bass | E1 . . . . . E1 . . . E1 . . . . . E1 . . . . . E1 . . . E1 . . . . . E1 . . . . . E1 . . . E1 . . . . . E1 . . . . . E1 . . . E1 . . . E1 . E1 . . . . . E1 . . . E1 . . . . . E1 . . . . . E1 . . . E1 . . . . . E1 . . . . . E1 . . . E1 . . . . . E1 . . . . . E1 . . . E1 . . . E1 . | ; voice=bass gain=.32 length=1.8

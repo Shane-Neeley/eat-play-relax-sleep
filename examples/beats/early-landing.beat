@@ -1,0 +1,33 @@
+title "Early Landing — rhythm study"
+tempo 104
+meter 4/4
+resolution 16
+bars 12
+swing 0.50
+seed 20260920
+
+# Immediate two-bar question. One groove, deliberate vacancies.
+track opening_kick | X... .... ..x. .... | ; kind=kick gain=0.62 start_bar=1 end_bar=1
+track opening_rim | .... X... .... X... | ; kind=rim gain=0.35 start_bar=1 end_bar=1 offset_ms=9
+notes question | A3 . . C4 . . E4 . . . . . C4 . . . | ; voice=pluck gain=0.21 length=0.5 start_bar=1 end_bar=1
+# One-bar pickup; low end lands early at bar 3.
+track pickup | .... .... x.x. xxxx | ; kind=clap gain=0.19 start_bar=2 end_bar=2
+track breath | X... .... .... .... | ; kind=stick gain=0.12 start_bar=2 end_bar=2
+# EARLY DROP: kick and bass arrive together, with a wider answer.
+track drop_kick | X... ..g. ..X. ...x | ; kind=kick gain=0.85 start_bar=3 end_bar=8
+track drop_clap | .... X... .... X... | ; kind=clap gain=0.42 start_bar=3 end_bar=8 offset_ms=8
+track hats | ..x. ..x. .x.. ..x. | ; kind=hat gain=0.14 start_bar=3 end_bar=7
+notes drop_bass | A1 . . . . . E2 . A1 . . C2 . . G1 . | ; voice=bass gain=0.38 length=0.85 start_bar=3 end_bar=8
+notes answer | A4 . . . C5 . E5 . . . C5 . . . E4 . | ; voice=pluck gain=0.25 length=0.55 start_bar=3 end_bar=7
+# Fourth-bar response changes the rhythm, then a one-bar break.
+track turn | ..x. .... ..xx ..x. | ; kind=hat gain=0.17 start_bar=8 end_bar=8
+notes turn_answer | . . E5 . . C5 . . A4 . . . . . . . | ; voice=pluck gain=0.23 start_bar=8 end_bar=8 length=0.45
+notes empty_reply | E4 . . . . . . . . . . . . . . . | ; voice=bell gain=0.14 start_bar=9 end_bar=9 length=0.3
+# The hook returns with its low end, then resolves instead of rolling forever.
+track return_kick | X... .... ..X. ...x | ; kind=kick gain=0.85 start_bar=10 end_bar=11
+track return_clap | .... X... .... X... | ; kind=clap gain=0.42 start_bar=10 end_bar=11 offset_ms=8
+notes return_bass | A1 . . . . . E2 . A1 . . . G1 . . . | ; voice=bass gain=0.38 length=0.8 start_bar=10 end_bar=11
+notes return_hook | A4 . . . C5 . E5 . . . C5 . . . E4 . | ; voice=pluck gain=0.25 length=0.55 start_bar=10 end_bar=11
+track end_kick | X... .... .... .... | ; kind=kick gain=0.7 start_bar=12 end_bar=12
+notes end_bass | A1 . . . . . . . . . . . . . . . | ; voice=bass gain=0.32 length=2 start_bar=12 end_bar=12
+notes end_note | A4 . . . . . . . . . . . . . . . | ; voice=pluck gain=0.2 length=1 start_bar=12 end_bar=12

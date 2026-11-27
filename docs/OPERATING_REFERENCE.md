@@ -8,7 +8,7 @@ This repository is a creative production system, not a scratch directory. Work f
 
 ## Architecture map
 
-Use the local Graphify map for repository navigation when `graphify-out/graph.json` exists. Ask focused `graphify query` questions, inspect `graphify affected <symbol>` before changing shared hubs, and use `graphify path` for a specific handoff. After code waves, run `graphify update .`; use `graphify diagnose multigraph --undirected` as a read-only integrity check. The complete, read-only workflow is in [docs/GRAPHIFY.md](docs/GRAPHIFY.md). Graph output is orientation only: it never grants authority to browse, edit raw media, process audio, approve a listen, publish, or upload.
+Use focused `rg` searches for repository navigation. Inspect definitions, callers, and tests before changing shared modules, and trace a specific handoff directly through source. Derived indexes are supporting evidence; they never grant authority to browse, edit raw media, process audio, approve a listen, publish, or upload.
 
 ## Fast orientation for context-capable agents
 
@@ -18,8 +18,8 @@ smallest relevant evidence surface:
 
 1. Read this contract, the song's `NOW.md` when present, and verified
    `scripts/eprs status SONG --verify` output.
-2. For code relationships, ask one focused Graphify question; use `affected`
-   before changing a shared symbol and `path` for a specific handoff.
+2. For code relationships, search for the relevant symbol and inspect its
+   definition, callers, and tests before changing it or tracing a handoff.
 3. For a mixed prompt and files, inspect the request's `input_routes`. Combine
    routes when the prompt combines lanes; each route is a lexical lead with a
    first action, questions, optional tools, and a hard boundary—not semantic
@@ -34,7 +34,7 @@ smallest relevant evidence surface:
 Useful questions for an arriving model are: “What must survive?”, “What is the
 narrowest question this pass can answer?”, “What evidence is missing?”, and
 “What would make this a keep, change, or stop?” A prompt, reference, preview,
-model output, or Graphify result can suggest work; none of them grants
+model output, or derived index can suggest work; none of them grants
 authority.
 
 ## Non-negotiable safety

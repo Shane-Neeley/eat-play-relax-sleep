@@ -120,11 +120,13 @@ class ProducerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "final master"):
                 package(root, "package", run["token"], "notes/review.json")
             run_record["concept"].pop("vocals")
+            run_record["stage"] = "hold"
             run_path.write_text(json.dumps(run_record))
             final = package(root, "package", run["token"], "notes/review.json")
             record = json.loads((final / "release.json").read_text())
             self.assertEqual(record["review"]["reviewer_type"], "agent")
             self.assertFalse(record["publication"]["performed"])
+            self.assertEqual(json.loads(run_path.read_text())["stage"], "complete")
             self.assertEqual(sha256(final / "master.wav"), sha256(master))
             status = song_status(song, verify=True)
             self.assertEqual(status["inventory"]["producer_packages"], 1)

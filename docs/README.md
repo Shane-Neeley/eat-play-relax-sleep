@@ -6,6 +6,8 @@ to one useful next place.
 
 ## Start here
 
+- [Local audio search by description](LOCAL_AUDIO_SEARCH.md) — DigUp candidate retrieval, actual tests and misses; not listening or release approval.
+
 - [Real animal audio in releases](ANIMAL_AUDIO_RELEASE.md) — standing source requirement and proof that the recording is present in the master.
 
 - [Structure studies](STRUCTURE_STUDIES.md) — preserve a gesture, vary a dimension, and compare the rendered result for a sonic goal.
@@ -41,8 +43,6 @@ Read these when the work is being planned, delegated, or resumed by an agent:
   request-bound work.
 - [Isolated agent runners](AGENT_RUNNERS.md) — packet/response execution with
   OS isolation and receipts.
-- [Graphify](GRAPHIFY.md) — navigate code and document relationships when the
-  repository graph exists.
 
 The project-local agent skills live in
 [`.agents/skills/`](../.agents/skills/README.md). Start with

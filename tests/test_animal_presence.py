@@ -22,7 +22,9 @@ class AnimalPresenceTests(unittest.TestCase):
         self.review.write_text(json.dumps({'source_kind':'real-animal-recording','source':self.item(self.source),
             'reviewer':'test fixture','method':'Synthetic test only, not a real animal claim',
             'identity_basis':'test fixture','source_url':'https://example.org/source',
-            'license':'fixture','license_url':'https://example.org/rights','raw_window_seconds':[0,2]}))
+            'license':'fixture','license_url':'https://example.org/rights','raw_window_seconds':[0,2],
+            'call_review': {'animal_audible': True, 'method': 'human-listening', 'description': 'Synthetic test attestation only'},
+            'mix_review': {'animal_audible': True, 'method': 'human-listening', 'description': 'Synthetic test attestation only', 'master_sha256': sha256(self.source)}}))
         self.value = {'required':True,'sources':[{'source':self.item(self.source),'review':self.item(self.review),
             'presence':{'source_start':.1,'master_start':.1,'duration':1}}]}
 
@@ -54,3 +56,47 @@ class AnimalPresenceTests(unittest.TestCase):
         self.value['sources'][0]['presence']['duration']=float('nan')
         with self.assertRaisesRegex(ValueError,'finite'):
             verify(self.song,self.value,self.source)
+
+    def test_metadata_only_review_is_a_warning_not_a_package_veto(self):
+        record = json.loads(self.review.read_text())
+        record.pop('call_review')
+        self.review.write_text(json.dumps(record))
+        self.value['sources'][0]['review'] = self.item(self.review)
+        result = verify(self.song, self.value, self.source)
+        self.assertEqual(result[0]['audibility']['call']['status'], 'not-attested')
+        self.assertTrue(result[0]['release_warnings'])
+
+    def test_unverified_source_window_is_disclosed_separately(self):
+        result = verify(self.song, self.value, self.source)
+        self.assertTrue(any(
+            'source window was not independently verified' in warning
+            for warning in result[0]['release_warnings']
+        ))
+
+    def test_quiet_correlated_copy_fails_audibility(self):
+        quiet = self.song / 'quiet.wav'
+        subprocess.run(['ffmpeg', '-v', 'error', '-i', str(self.source), '-af', 'volume=0.02', str(quiet)], check=True)
+        with self.assertRaisesRegex(ValueError, 'too quiet'):
+            verify(self.song, self.value, quiet)
+
+    def test_master_revision_records_stale_mix_review_as_warning(self):
+        record = json.loads(self.review.read_text())
+        record['mix_review']['master_sha256'] = 'old-master'
+        self.review.write_text(json.dumps(record))
+        self.value['sources'][0]['review'] = self.item(self.review)
+        result = verify(self.song, self.value, self.source)
+        self.assertEqual(result[0]['audibility']['mix']['status'], 'not-attested')
+        self.assertTrue(any('mix audibility' in warning for warning in result[0]['release_warnings']))
+
+    def test_model_output_must_match_audio_and_cover_window(self):
+        record = json.loads(self.review.read_text())
+        evidence = self.song / 'model.json'
+        for source_hash, end, message in [(sha256(self.source), .5, 'does not cover'),
+                                         ('wrong-hash', 2, 'different audio')]:
+            evidence.write_text(json.dumps({'source': {'sha256': source_hash},
+                                           'windows': [{'start_seconds': 0, 'end_seconds': end}]}))
+            record['call_review'].update(method='audio-model', model='fixture', evidence=self.item(evidence))
+            self.review.write_text(json.dumps(record))
+            self.value['sources'][0]['review'] = self.item(self.review)
+            with self.assertRaisesRegex(ValueError, message):
+                verify(self.song, self.value, self.source)
