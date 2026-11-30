@@ -10,6 +10,8 @@ Read [SOUL and musical memory](SOUL_AND_MEMORY.md) before authoring. Every
 generation carries SOUL as headspace and uses relevant song lessons; keep the
 current request authoritative and record what the comparison actually taught.
 
+For an example of writing a lyric around a change the listener can hear, listen to the early pencil taps, the missing beat and the two-bar solo in [the “Keep That Part” production notes](../examples/keep-that-part/PRODUCTION.md).
+
 ## Start or resume
 
 ```sh

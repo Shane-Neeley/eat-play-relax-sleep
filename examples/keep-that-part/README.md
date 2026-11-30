@@ -2,6 +2,8 @@
 
 A yellow desk pencil becomes the band's percussionist. This two-format music video is drawn in ink, cream paper and vermilion. The pencil drops onto a desk, erases a note, leaves a hole, lands on a beat grid and leads a small percussion section. During “Play it again” the same pencil becomes a record needle.
 
+The production notes explain how the pencil part, the sung hook and four full mixes became the song. [How we made “Keep That Part”](PRODUCTION.md)
+
 ## Render the graphics
 
 Run from the checkout root with Python, Pillow, NumPy and an FFmpeg build with libx264.
