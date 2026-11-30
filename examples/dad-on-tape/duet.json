@@ -74,14 +74,17 @@
       "bar": 7,
       "bars": 2,
       "role": "girl",
-      "text": "Pink Aggretsuko! Red means go.",
+      "text": "Pink shirt. Red panda. Red means go.",
       "attacks_and_release_beats": [
-        0.14,
-        0.8,
-        2.62,
-        3.25,
-        3.9,
-        5.58
+        0.12,
+        0.75,
+        1.49,
+        1.99,
+        2.45,
+        3.41,
+        4.04,
+        4.62,
+        5.66
       ]
     },
     {

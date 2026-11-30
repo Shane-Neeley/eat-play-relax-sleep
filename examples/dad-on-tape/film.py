@@ -137,7 +137,7 @@ class Film:
         # Delay each punch line until its sung word arrives. The phrases keep
         # the songwriter's wording; the second value indexes the vocal attacks.
         splits = {
-            7: [(0, "Pink Aggretsuko!"), (2, "Red means go.")],
+            7: [(0, "Pink shirt."), (2, "Red panda."), (5, "Red means go.")],
             9: [(0, "That’s my mouse."), (3, "You just moved the ocean.")],
             19: [(0, "One hand on Dad."), (4, "One hand on record.")],
             21: [(0, "Bavarian Landjäger."), (2, "Why is it airborne?")],
@@ -324,6 +324,26 @@ class Film:
                 600,
             )
         self.viewfinder(rect)
+
+    def shirt(self, local):
+        # Hold on the actual printed name and character through the first two
+        # phrases, then cut across to the red physical record button.
+        switch = self.music[7][5] * self.beat
+        if local < switch:
+            move = ease(local / switch)
+            self.camera(
+                "shirt", move, pose=(212 - 13 * move, 433 + 14 * move, 463 - 91 * move)
+            )
+        else:
+            move = ease((local - switch) / (2 * self.bar - switch))
+            self.camera(
+                "shirt", move, (0, 0, 851, 735), pose=(184, 442, 278 - 13 * move)
+            )
+            tr = self.camera(
+                "record", move, (862, 0, 738, 735), pose=(195, 340, 188 - 14 * move)
+            )
+            self.box(850, 0, 12, 735, PAPER)
+            self.light(tr)
 
     def drift(self, local, q):
         if local < 1.07:
@@ -590,6 +610,8 @@ class Film:
             self.title(q)
         elif shot.endswith("_hook"):
             self.hooks(shot, q, row)
+        elif shot == "shirt":
+            self.shirt(local)
         elif shot == "drift":
             self.drift(local, q)
         elif shot == "sing":
