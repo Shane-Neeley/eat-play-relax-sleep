@@ -20,6 +20,8 @@ chord map from `eprs observe` output.
 - **Python:** orchestration, audio probing, prompt compilation, provenance, offline feature extraction, and batch experiments.
 - **Audacity / Sonic Pi:** produce and perform audio; export or record lossless stems. Visuals consume those derivatives and never alter source takes.
 
+For original science films, the [procedural studies](../procedural-motion/README.md) render time-addressable wave, plate and seed scenes from arrangement cues into silent BT.709 picture.
+
 ## Compile a prompt
 
 ```bash

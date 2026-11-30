@@ -53,6 +53,8 @@ only when that route is relevant.
 
 ## Creative lanes
 
+- [The Smallest Experiment](../examples/the-smallest-experiment/README.md) — score and render three narrated science films, their Shorts and a sung signature.
+
 - [BeatScript](BEATSCRIPT.md) — compact, deterministic rhythm sources.
 - [JEV conductor lane](JEV.md) — a producer-selectable mid-roll option for
   confidence-gated TypeSafe decisions that become bounded BeatScript events at

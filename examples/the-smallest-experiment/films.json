@@ -1,0 +1,42 @@
+{
+  "waves": {
+    "title": "Give the water a second drummer",
+    "display_title": ["Two drummers", "in the water"],
+    "subject": "Wave interference",
+    "source": "https://physics.umd.edu/perg/OSTutorials/12_Two_Source_Interference/TwoSource%20Tut.pdf",
+    "description": "One spot taps out circles. Add a second spot, change its timing, and watch what happens halfway between them. The silver lines trace places where the two ripples nearly cancel in this mathematical model.",
+    "lines": [
+      [0.8, "One drummer in the water. Pretty easy to follow."],
+      [8.3, "Give the water a second drummer. Same beat, different spot."],
+      [16.1, "Right down the middle, their crests arrive together."],
+      [24.1, "Now shift one by half a beat."],
+      [27.0, "Two drummers going. The middle hardly moves."]
+    ]
+  },
+  "plate": {
+    "title": "The sand found the quiet part",
+    "display_title": ["The sand found", "the quiet part"],
+    "subject": "Chladni figures",
+    "source": "https://sciencedemonstrations.fas.harvard.edu/presentations/big-chladni-plate",
+    "description": "A little sand makes a vibration visible. On a real Chladni plate, grains gather along lines that barely move. Here the lines come from an ideal square-plate model, and the grain motions illustrate how a pattern can appear.",
+    "lines": [
+      [0.8, "Sprinkle sand on a plate. Give the plate a shake."],
+      [7.9, "The grains keep getting bounced out of the busy parts."],
+      [15.0, "Change how the plate vibrates, and the quiet parts move."],
+      [24.9, "That drawing is a map of where the sand finally got some peace."]
+    ]
+  },
+  "seeds": {
+    "title": "What can two and a half degrees do to a sunflower?",
+    "display_title": ["Two and a half", "degrees more"],
+    "subject": "Seed spirals",
+    "source": "https://arxiv.org/abs/1301.7568",
+    "description": "Place one seed at a time, stepping outward with the same rule in both runs. A turn of 135 degrees puts them in eight rows. About 137.51 degrees spreads them across the disk. This simple model of a sunflower head only specifies where to put the next point.",
+    "lines": [
+      [0.8, "Give every seed the same instruction. Turn a hundred thirty-five degrees."],
+      [7.4, "Eight turns, and you're back in the same row."],
+      [13.0, "Try it again. Same seeds. Turn about two and a half degrees more."],
+      [24.5, "There's the sunflower. Nobody had to tell a single seed to make a spiral."]
+    ]
+  }
+}
