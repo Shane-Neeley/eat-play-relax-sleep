@@ -67,6 +67,16 @@ The reference points toward independent artistic judgment: hear beyond a checkli
 
 ## Beyond music
 
+### Tim Blais / A Capella Science — Sargasso // Eels
+
+Shane counts [Sargasso // Eels](https://www.youtube.com/watch?v=TzN148WQ2OQ)
+among his all-time favorite science explainers. Let the audience investigate.
+Start with an animal mystery, give the viewer a clue they can check, and let
+each discovery change the question. Put the joke where it helps explain the
+evidence. Leave the viewer with a better question they can pursue in the field.
+
+[Creator’s published lyrics](https://timblais.bandcamp.com/track/sargasso)
+
 ### Steve Irwin — care with courage
 
 > I have no fear of losing my life — if I have to save a koala or a crocodile or a kangaroo or a snake, mate, I will save it.
