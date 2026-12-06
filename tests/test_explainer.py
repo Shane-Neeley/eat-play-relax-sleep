@@ -59,6 +59,33 @@ class ExplainerTests(unittest.TestCase):
         self.assertFalse(should_record_command(command_path(args)))
         self.assertEqual(list(self.root.iterdir()), [self.plan])
 
+    def test_html_storyboard_rounds_to_frame_boundaries_and_preserves_sources(self):
+        out = self.root / "fresh" / "index.html"
+        info = self.cli("export-html", self.plan, "--output", out)
+        self.assertEqual(info["frames"], 8)
+        self.assertTrue(info["exported_only"])
+        body = out.read_text()
+        self.assertIn('data-composition-id="eprs-explainer"', body)
+        self.assertIn('data-start="0.133333333" data-duration="0.133333333"', body)
+        self.assertIn('data-first-frame="4" data-frame-count="4"', body)
+        self.assertEqual(body.count('data-source-url="https://example.org/pond"'), 2)
+        self.assertIn("Above", body)
+        self.assertIn("Below", body)
+
+    def test_html_export_escapes_plan_text_and_never_overwrites(self):
+        data = json.loads(self.plan.read_text())
+        data["beats"][0]["caption"] = "<script>alert(1)</script>"
+        data["sources"][0]["url"] = 'https://example.org/?q="&x=1'
+        self.plan.write_text(json.dumps(data))
+        out = self.root / "index.html"
+        self.cli("export-html", self.plan, "--output", out)
+        body = out.read_text()
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", body)
+        self.assertNotIn("<script>alert(1)</script>", body)
+        self.assertIn("q=&quot;&amp;x=1", body)
+        self.cli("export-html", self.plan, "--output", out, expected=2)
+        self.assertEqual(out.read_text(), body)
+
     def test_rejects_incomplete_or_inconsistent_evidence(self):
         data = json.loads(self.plan.read_text())
         beat = data["beats"][0]

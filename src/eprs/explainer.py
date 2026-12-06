@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from html import escape
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,8 @@ def add_parser(commands) -> None:
     render = actions.add_parser(
         "render", help="Encode a checked plan with a trusted Python renderer"
     )
-    for action in (check, render):
+    html = actions.add_parser("export-html", help="Export a browser storyboard and HyperFrames source")
+    for action in (check, render, html):
         action.add_argument("plan", type=Path, help="JSON scene plan")
     render.add_argument(
         "--renderer",
@@ -35,6 +37,7 @@ def add_parser(commands) -> None:
     )
     render.add_argument("--output", type=Path, required=True, help="New MP4 file")
     render.add_argument("--voice", type=Path, help="Optional spoken narration WAV")
+    html.add_argument("--output", type=Path, required=True, help="New HTML file")
 
 
 def _text(row: dict, key: str, where: str) -> str:
@@ -56,7 +59,10 @@ def _rows(plan: dict, key: str) -> list[dict]:
 
 
 def check_plan(path: Path) -> dict:
-    plan = json.loads(path.read_text(encoding="utf-8"))
+    return _check_plan_data(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _check_plan_data(plan: object) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("explainer plan must be an object")
     title = _text(plan, "title", "plan")
@@ -106,6 +112,80 @@ def check_plan(path: Path) -> dict:
         "beat_frames": counts,
         "frames": total,
         "seconds": total / FPS,
+    }
+
+
+def _export_html(plan: dict, report: dict, output: Path) -> dict:
+    """Generate a silent, editable timed storyboard; never run an exporter."""
+    if output.suffix.lower() != ".html":
+        raise ValueError("--output needs an .html extension")
+    sources = {s["id"]: s["url"] for s in plan["sources"]}
+    start = 0
+    clips = []
+    for index, (beat, frames) in enumerate(
+        zip(plan["beats"], report["beat_frames"], strict=True), start=1
+    ):
+        clip_id = f"beat-{index:03d}"
+        label = escape(beat["caption"])
+        scene = escape(beat["scene"])
+        source_id = escape(beat["source"])
+        source_url = escape(sources[beat["source"]], quote=True)
+        clips.append(
+            f'<section id="{clip_id}" class="clip" data-track-index="1" '
+            f'data-start="{start / FPS:.9f}" data-duration="{frames / FPS:.9f}" '
+            f'data-first-frame="{start}" data-frame-count="{frames}" '
+            f'data-source-id="{source_id}" data-source-url="{source_url}">'
+            f'<div class="chapter">FIELD NOTE / {index:02d}</div>'
+            f'<div class="chapter-name">{scene}</div><h2>{label}</h2>'
+            f'<footer>SOURCE / {source_id}</footer></section>'
+        )
+        start += frames
+    title = escape(report["title"])
+    document = (
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>{title}</title>'
+        '<style>'
+        '*{box-sizing:border-box}body{margin:0;background:#091715;color:#f5f0dc;'
+        'font-family:system-ui,sans-serif}'
+        '#storyboard{width:1080px;height:1920px;position:relative;overflow:hidden;'
+        'background:#11221d;container-type:inline-size}'
+        '.clip{position:absolute;inset:0;padding:12% 9%;background:#11221d;'
+        'display:flex;flex-direction:column;justify-content:center}'
+        '.clip:first-child{z-index:1}.chapter,footer{color:#d1eaa3;letter-spacing:.14em;'
+        'font-weight:700;font-size:3.1cqw}.chapter-name{font-size:4cqw;color:#c7cfb9;'
+        'margin-top:8cqw;overflow-wrap:anywhere}h2{font-size:10cqw;line-height:1.04;'
+        'margin:2cqw 0 0;overflow-wrap:anywhere}footer{position:absolute;bottom:9%;left:9%}'
+        '#controls{display:none}body.preview #storyboard{width:min(100vw,56.25vh);'
+        'height:auto;aspect-ratio:9/16;margin:auto}body.preview #controls{display:block;'
+        'padding:.7rem;text-align:center}#source-link{color:#d1eaa3;display:inline-block;margin:.8rem}'
+        'body.preview .clip:not(.selected){display:none}'
+        '</style><body>'
+        f'<main id="storyboard" data-composition-id="eprs-explainer" data-start="0" '
+        f'data-width="{WIDTH}" data-height="{HEIGHT}" data-duration="{report["seconds"]:.9f}">'
+        + "".join(clips)
+        + '</main><div id="controls"><button id="previous" type="button">Previous</button> '
+        '<span id="position" aria-live="polite"></span> '
+        '<button id="next" type="button">Next</button><br>'
+        '<a id="source-link" target="_blank" rel="noopener noreferrer">Source</a></div>'
+        '<script>if(location.hash==="#preview"){document.body.classList.add("preview");'
+        'const clips=[...document.querySelectorAll(".clip")];let n=0;'
+        'function show(){clips.forEach((el,i)=>el.classList.toggle("selected",i===n));'
+        'document.getElementById("position").textContent=(n+1)+" / "+clips.length;'
+        'const source=document.getElementById("source-link");source.href=clips[n].dataset.sourceUrl;}'
+        'document.getElementById("previous").onclick=()=>{n=Math.max(0,n-1);show();};'
+        'document.getElementById("next").onclick=()=>{n=Math.min(clips.length-1,n+1);show();};'
+        'show();}</script></body></html>'
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x", encoding="utf-8") as handle:
+        handle.write(document)
+    return {
+        **report,
+        "output": str(output),
+        "format": "html-storyboard",
+        "exported_only": True,
+        "preview_fragment": "#preview",
     }
 
 
@@ -207,10 +287,13 @@ def _encode(
 def run(args: argparse.Namespace) -> dict:
     try:
         plan = args.plan.resolve(strict=True)
-        report = check_plan(plan)
+        payload = json.loads(plan.read_text(encoding="utf-8"))
+        report = _check_plan_data(payload)
         if args.explainer_command == "check":
             return report
         output = args.output.absolute()
+        if args.explainer_command == "export-html":
+            return _export_html(payload, report, output)
         if output.suffix.lower() != ".mp4":
             raise ValueError("--output needs an .mp4 extension")
         if output.exists() or output.is_symlink():

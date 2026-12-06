@@ -7,6 +7,7 @@ to one useful next place.
 ## Start here
 
 - [Science explainers](EXPLAINERS.md) — check a source-linked plan and render a vertical film with optional spoken narration.
+- [Animation stack](ANIMATION_STACK.md) — choose a shot tool, export an editable storyboard, and verify the result.
 
 - [Local audio search by description](LOCAL_AUDIO_SEARCH.md) — DigUp candidate retrieval, actual tests and misses; not listening or release approval.
 

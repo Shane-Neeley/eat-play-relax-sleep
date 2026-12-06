@@ -37,6 +37,19 @@ eprs explainer render plan.json --renderer scenes.py --output build/pond.mp4
 eprs explainer render plan.json --renderer scenes.py --voice voice.wav --output build/pond-spoken.mp4
 ```
 
+## Export an editable browser storyboard
+
+```sh
+eprs explainer export-html plan.json --output build/storyboard/index.html
+```
+
+Open the HTML with `#preview` to step through the cards. The timed clips use
+the same rounded 30 fps plan as the Python renderer and carry source IDs and
+URLs as inert attributes. The file is silent and self-contained. This is an
+editable starting point for an optional [HyperFrames](ANIMATION_STACK.md)
+render, not a video conversion or a replacement for the authored film.
+Nothing is installed, fetched, rendered, or published by the export command.
+
 ## Write and inspect the renderer
 
 Supply an original, trusted local Python script as `scenes.py`. It runs with
