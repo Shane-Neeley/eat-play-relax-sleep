@@ -65,7 +65,7 @@ class ExplainerTests(unittest.TestCase):
         self.assertEqual(info["frames"], 8)
         self.assertTrue(info["exported_only"])
         body = out.read_text()
-        self.assertIn('data-composition-id="eprs-explainer"', body)
+        self.assertIn('data-composition-id="eprs-explainer" data-no-timeline', body)
         self.assertIn('data-start="0.133333333" data-duration="0.133333333"', body)
         self.assertIn('data-first-frame="4" data-frame-count="4"', body)
         self.assertEqual(body.count('data-source-url="https://example.org/pond"'), 2)
@@ -158,6 +158,62 @@ class ExplainerTests(unittest.TestCase):
         self.assertEqual(video["nb_read_frames"], "8")
         self.assertEqual(audio["codec_name"], "aac")
         self.assertAlmostEqual(float(audio["duration"]), 8 / 30, delta=0.002)
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg"
+    )
+    def test_external_picture_preserves_packets_and_excludes_guide_audio(self):
+        self.draw(8)
+        voice = self.root / "approved.wav"
+        with wave.open(str(voice), "wb") as wav:
+            wav.setparams((1, 2, 24000, 0, "NONE", ""))
+            wav.writeframes(bytes(2 * 1200))
+        self.render("--voice", voice)
+        clean = self.root / "clean.mp4"
+        assembled = self.cli("assemble-picture", self.plan, "--picture", self.output,
+                             "--output", clean)
+        self.assertEqual(assembled["video_packets_preserved"], 8)
+        self.assertFalse(assembled["publication_authorized"])
+        self.assertEqual([row["codec_type"] for row in _probe(clean)], ["video"])
+        voiced = self.root / "voiced.mp4"
+        assembled = self.cli("assemble-picture", self.plan, "--picture", clean,
+                             "--voice", voice, "--output", voiced)
+        self.assertEqual(assembled["video_packets_preserved"], 8)
+        self.assertEqual([row["codec_type"] for row in _probe(voiced)], ["video", "audio"])
+        self.assertIn("overwrite", self.cli("assemble-picture", self.plan, "--picture",
+                                           clean, "--output", voiced, expected=2))
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg"
+    )
+    def test_external_picture_can_reject_a_black_render(self):
+        data = json.loads(self.plan.read_text())
+        data["beats"][0]["seconds"] = 0.5
+        self.plan.write_text(json.dumps(data))
+        self.draw(19)
+        self.render()
+        invalid = self.root / "not-written.mp4"
+        self.assertIn("near-black segment", self.cli(
+            "assemble-picture", self.plan, "--picture", self.output, "--output", invalid,
+            "--reject-black-segments", expected=2,
+        ))
+        self.assertFalse(invalid.exists())
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg"
+    )
+    def test_external_picture_rejects_frame_mismatch(self):
+        self.draw(8)
+        self.render()
+        data = json.loads(self.plan.read_text())
+        data["beats"][0]["seconds"] = 0.25
+        self.plan.write_text(json.dumps(data))
+        invalid = self.root / "not-written.mp4"
+        self.assertIn("expected 12 frames", self.cli(
+            "assemble-picture", self.plan, "--picture", self.output, "--output", invalid,
+            expected=2,
+        ))
+        self.assertFalse(invalid.exists())
 
     @unittest.skipUnless(
         shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg"

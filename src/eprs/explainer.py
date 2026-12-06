@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 from html import escape
 import json
 import os
@@ -27,7 +28,10 @@ def add_parser(commands) -> None:
         "render", help="Encode a checked plan with a trusted Python renderer"
     )
     html = actions.add_parser("export-html", help="Export a browser storyboard and HyperFrames source")
-    for action in (check, render, html):
+    assembly = actions.add_parser(
+        "assemble-picture", help="Verify an external picture and attach an optional narration"
+    )
+    for action in (check, render, html, assembly):
         action.add_argument("plan", type=Path, help="JSON scene plan")
     render.add_argument(
         "--renderer",
@@ -38,6 +42,13 @@ def add_parser(commands) -> None:
     render.add_argument("--output", type=Path, required=True, help="New MP4 file")
     render.add_argument("--voice", type=Path, help="Optional spoken narration WAV")
     html.add_argument("--output", type=Path, required=True, help="New HTML file")
+    assembly.add_argument("--picture", type=Path, required=True, help="External renderer MP4")
+    assembly.add_argument("--voice", type=Path, help="Optional spoken narration WAV")
+    assembly.add_argument("--output", type=Path, required=True, help="New MP4 file")
+    assembly.add_argument(
+        "--reject-black-segments", action="store_true",
+        help="Reject unexpected near-black runs of at least a quarter second"
+    )
 
 
 def _text(row: dict, key: str, where: str) -> str:
@@ -161,7 +172,7 @@ def _export_html(plan: dict, report: dict, output: Path) -> dict:
         'padding:.7rem;text-align:center}#source-link{color:#d1eaa3;display:inline-block;margin:.8rem}'
         'body.preview .clip:not(.selected){display:none}'
         '</style><body>'
-        f'<main id="storyboard" data-composition-id="eprs-explainer" data-start="0" '
+        f'<main id="storyboard" data-composition-id="eprs-explainer" data-no-timeline data-start="0" '
         f'data-width="{WIDTH}" data-height="{HEIGHT}" data-duration="{report["seconds"]:.9f}">'
         + "".join(clips)
         + '</main><div id="controls"><button id="previous" type="button">Previous</button> '
@@ -201,6 +212,121 @@ def _probe(path: Path, *, count: bool = False) -> list[dict]:
     if result.returncode or result.stderr.strip():
         raise RuntimeError(f"ffprobe failed for {path.name}: {result.stderr.strip()}")
     return json.loads(result.stdout)["streams"]
+
+
+def _validate_external_picture(path: Path, frames: int) -> dict:
+    if path.suffix.lower() != ".mp4":
+        raise ValueError("--picture needs an .mp4 extension")
+    streams = _probe(path, count=True)
+    video = [stream for stream in streams if stream.get("codec_type") == "video"]
+    if len(video) != 1 or video[0].get("disposition", {}).get("attached_pic"):
+        raise ValueError("external picture needs exactly one video stream")
+    item = video[0]
+    if (item.get("width"), item.get("height"), item.get("avg_frame_rate")) != (
+        WIDTH, HEIGHT, f"{FPS}/1"
+    ):
+        raise ValueError(f"external picture needs {WIDTH}x{HEIGHT} at {FPS} fps")
+    if item.get("nb_read_frames") != str(frames):
+        raise ValueError(f"expected {frames} frames, decoded {item.get('nb_read_frames', '0')}")
+    if item.get("codec_name") != "h264" or item.get("pix_fmt") != "yuv420p":
+        raise ValueError("external picture needs H.264 yuv420p for lossless stream copy")
+    if item.get("field_order") not in (None, "progressive"):
+        raise ValueError("external picture needs progressive scan")
+    if int(item.get("start_pts") or 0) != 0:
+        raise ValueError("external picture must start at frame zero")
+    ratio = Fraction(item["time_base"])
+    timestamps = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_frames",
+            "-show_entries", "frame=best_effort_timestamp", "-of", "json", str(path)
+        ],
+        capture_output=True, text=True,
+    )
+    if timestamps.returncode or timestamps.stderr.strip():
+        raise RuntimeError("external picture has decode errors")
+    decoded = json.loads(timestamps.stdout)["frames"]
+    if len(decoded) != frames or any(
+        stamp.get("best_effort_timestamp") is None
+        or abs(int(stamp["best_effort_timestamp"]) * ratio - Fraction(i, FPS))
+        > min(ratio, Fraction(1, 2 * FPS))
+        for i, stamp in enumerate(decoded)
+    ):
+        raise ValueError("external picture frame timestamps do not follow the plan clock")
+    return item
+
+
+def _assemble_external(args: argparse.Namespace, report: dict, output: Path) -> dict:
+    """Use the delivery packet audit to keep the external picture pixel-exact."""
+    from .delivery import _video_packet_hashes
+    from .system import sha256
+
+    source = args.picture.resolve(strict=True)
+    voice = args.voice.resolve(strict=True) if args.voice else None
+    source_digest = sha256(source)
+    voice_digest = sha256(voice) if voice else None
+    _validate_external_picture(source, report["frames"])
+    before = _video_packet_hashes(source)
+    if args.reject_black_segments:
+        check = subprocess.run(
+            [
+                "ffmpeg", "-nostdin", "-v", "info", "-xerror", "-i", str(source),
+                "-map", "0:v:0", "-vf", "blackdetect=d=0.25:pic_th=0.98:pix_th=0.10",
+                "-an", "-f", "null", "-"
+            ],
+            capture_output=True, text=True,
+        )
+        if check.returncode:
+            raise RuntimeError("external picture black-segment check could not decode the video")
+        if "black_start:" in check.stderr:
+            raise ValueError("near-black segment detected; inspect the source render before assembly")
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-xerror", "-i", str(source)]
+    if voice:
+        streams = _probe(voice)
+        if voice.suffix.lower() != ".wav" or len(streams) != 1 or streams[0].get(
+            "codec_type"
+        ) != "audio":
+            raise ValueError("--voice must be a single spoken WAV track")
+        if not 0 < float(streams[0].get("duration", 0)) <= report["seconds"] + 0.000001:
+            raise ValueError("voice must be nonempty and fit the planned film duration")
+        cmd.extend(["-i", str(voice)])
+    cmd.extend(["-map", "0:v:0", "-c:v", "copy", "-map_metadata", "-1", "-map_chapters", "-1"])
+    if voice:
+        samples = report["frames"] * (48000 // FPS)
+        cmd.extend([
+            "-map", "1:a:0", "-af", f"aresample=48000,apad=whole_len={samples}",
+            "-c:a", "aac", "-b:a", "192k"
+        ])
+    else:
+        cmd.append("-an")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        target = Path(folder) / "film.mp4"
+        result = subprocess.run(
+            [*cmd, "-movflags", "+faststart", str(target)], capture_output=True, text=True
+        )
+        if result.returncode or result.stderr.strip():
+            raise RuntimeError(f"ffmpeg assembly failed: {result.stderr.strip()}")
+        picture = _validate_external_picture(target, report["frames"])
+        if sha256(source) != source_digest or before != _video_packet_hashes(target):
+            raise RuntimeError("picture source changed or output video packets were not preserved")
+        if voice and sha256(voice) != voice_digest:
+            raise RuntimeError("narration source changed during assembly")
+        streams = _probe(target)
+        audio = [stream for stream in streams if stream.get("codec_type") == "audio"]
+        if len(audio) != int(voice is not None) or len(streams) != 1 + len(audio):
+            raise RuntimeError("unexpected assembled stream layout")
+        if audio and abs(float(audio[0].get("duration", 0)) - report["seconds"]) > 1 / FPS:
+            raise RuntimeError("assembled narration does not match the picture clock")
+        os.link(target, output)
+    return {
+        **report, "output": str(output), "voice": voice is not None,
+        "input_picture_sha256": source_digest, "input_voice_sha256": voice_digest,
+        "output_sha256": sha256(output),
+        "video_packets_preserved": len(before),
+        "picture_color_space": picture.get("color_space"),
+        "checked_for_black_segments": args.reject_black_segments,
+        "picture_reviewed": False, "publication_authorized": False,
+    }
 
 
 def _encode(
@@ -298,6 +424,8 @@ def run(args: argparse.Namespace) -> dict:
             raise ValueError("--output needs an .mp4 extension")
         if output.exists() or output.is_symlink():
             raise FileExistsError(f"refusing to overwrite {output}")
+        if args.explainer_command == "assemble-picture":
+            return _assemble_external(args, report, output)
         renderer = args.renderer.resolve(strict=True)
         voice = args.voice.resolve(strict=True) if args.voice else None
         output.parent.mkdir(parents=True, exist_ok=True)

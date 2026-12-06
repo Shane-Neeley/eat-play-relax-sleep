@@ -1,0 +1,12 @@
+{
+  "title": "Below the surface",
+  "sources": [{"id": "nymph", "url": "https://www.inaturalist.org/observations/103070047"}],
+  "beats": [
+    {
+      "scene": "pond-study",
+      "caption": "Procedural illustration, not observation footage",
+      "source": "nymph",
+      "seconds": 2
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "title": "Before flight",
+  "sources": [
+    {"id": "nymph", "url": "https://www.inaturalist.org/observations/103070047"},
+    {"id": "anatomy", "url": "https://nrm.dfg.ca.gov/FileHandler.ashx?DocumentID=213720#page=14"}
+  ],
+  "beats": [
+    {
+      "scene": "beforeFlight",
+      "caption": "Wing pads: an original schematic, not observation footage",
+      "source": "anatomy",
+      "seconds": 3.6666666666666665
+    }
+  ]
+}

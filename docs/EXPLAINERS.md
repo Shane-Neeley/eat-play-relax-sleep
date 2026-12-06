@@ -73,6 +73,21 @@ presence, then creates a new H.264 MP4 without overwriting a prior cut.
 Review motion, text legibility at phone size, source correspondence, narration
 and the ending before distributing. Rendering has no upload step.
 
+## Bring back a picture from another renderer
+
+```sh
+./scripts/eprs explainer assemble-picture plan.json --picture external.mp4 \
+  --voice approved.wav --output build/review.mp4 --reject-black-segments
+```
+
+EPRS decodes the portrait video to verify the exact frame count, time zero and
+each 30 fps timestamp. It stream-copies H.264 picture, strips embedded guide
+audio and subtitles, and compares every compressed video packet with the
+input. Optional WAV narration is encoded and padded; without it the candidate
+is silent. Omit the black-segment gate when a fade to black is deliberate.
+Review image color, cut quality, narration sync, and source claims before
+release. A verified assembly does not approve or publish a picture.
+
 ## Run the pond example
 
 The [December pond](../examples/dragonfly/pond.json) shows a juvenile,

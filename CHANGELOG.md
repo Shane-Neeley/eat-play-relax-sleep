@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Round-trip external science-film renders through the EPRS frame clock. Preserve every compressed picture packet, replace guide audio with approved narration, and optionally reject unintended black renders. Verified HyperFrames, Three Atlas, and anidoodle on three dragonfly studies.
+
 - Export a science explainer plan as a self-contained, editable HTML storyboard with frame-aligned beats and per-beat evidence links. Preview it without installing a renderer; its timed clips can serve as starting material for an optional HyperFrames render.
 - See the [animation stack](docs/ANIMATION_STACK.md) for where each tool fits. Remotion, Three.js, and FFmpeg stay on the existing path; research tools and footage restoration are not default dependencies.
 

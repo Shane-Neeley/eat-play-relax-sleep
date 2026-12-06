@@ -1,0 +1,27 @@
+{
+  "schema": "eprs.visual/v1",
+  "title": "December pond: below the surface",
+  "seed": 1201,
+  "threeAtlas": {
+    "schema": "eprs.visual.three/v1",
+    "output": {"width": 1080, "height": 1920, "fps": 30, "durationSeconds": 2},
+    "palette": {
+      "background": "#081813", "accent": "#95cfa6", "glow": "#f0a464", "ink": "#f7eed3"
+    },
+    "layers": [
+      {"id": "pond-veil", "kind": "tidal-veil", "enabled": true, "gain": 0.68},
+      {"id": "surface-light", "kind": "signal-ribbons", "enabled": true, "bands": 3}
+    ],
+    "chapters": [
+      {
+        "id": "pond-study",
+        "label": "Below the surface",
+        "startSeconds": 0,
+        "durationSeconds": 2,
+        "audioRole": "none",
+        "accent": "#95cfa6",
+        "fieldNote": "Procedural illustration · not observation footage"
+      }
+    ]
+  }
+}
