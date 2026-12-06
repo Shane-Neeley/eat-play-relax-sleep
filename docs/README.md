@@ -6,6 +6,8 @@ to one useful next place.
 
 ## Start here
 
+- [Science explainers](EXPLAINERS.md) — check a source-linked plan and render a vertical film with optional spoken narration.
+
 - [Local audio search by description](LOCAL_AUDIO_SEARCH.md) — DigUp candidate retrieval, actual tests and misses; not listening or release approval.
 
 - [Real animal audio in releases](ANIMAL_AUDIO_RELEASE.md) — standing source requirement and proof that the recording is present in the master.

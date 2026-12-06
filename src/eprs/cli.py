@@ -162,6 +162,8 @@ def parser() -> argparse.ArgumentParser:
     configure_library_parser(commands.add_parser("library", help="Grow and search a local sound library"))
     from .patterns import configure_parser as configure_patterns
     configure_patterns(commands)
+    from .explainer import add_parser as add_explainer_parser
+    add_explainer_parser(commands)
     from .producer import add_parser
     add_parser(commands)
     jev = commands.add_parser(
@@ -1461,6 +1463,9 @@ def _run_main(argv: list[str] | None = None) -> int:
             else:
                 print(write_pattern(args.name, args.out, bars=args.bars, tempo=args.tempo,
                                     bass_note=args.bass_note, drums_only=args.drums_only))
+        elif args.command == "explainer":
+            from .explainer import run as run_explainer
+            print(json.dumps(run_explainer(args), indent=2))
         elif args.command == "produce":
             from .producer import run
             print(json.dumps(run(args), indent=2))

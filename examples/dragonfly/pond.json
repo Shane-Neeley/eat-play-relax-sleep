@@ -1,0 +1,398 @@
+{
+  "title": "Can You Spot the Dragonfly?",
+  "sources": [
+    {
+      "id": "records",
+      "url": "https://api.inaturalist.org/v1/observations?taxon_id=47792&quality_grade=research&captive=false&photos=true&swlat=45.30&swlng=-122.90&nelat=45.75&nelng=-122.44&d1=2016-01-01&d2=2025-12-31&month=12&per_page=200"
+    },
+    {
+      "id": "nymph",
+      "url": "https://www.inaturalist.org/observations/103070047"
+    },
+    {
+      "id": "anatomy",
+      "url": "https://nrm.dfg.ca.gov/FileHandler.ashx?DocumentID=213720#page=14"
+    },
+    {
+      "id": "trial",
+      "url": "https://www.youtube.com/watch?v=FW-TEoYDMpo"
+    }
+  ],
+  "beats": [
+    {
+      "scene": "puzzle",
+      "caption": "Spot the dragonfly",
+      "seconds": 3.1,
+      "source": "anatomy",
+      "speech": "Can you spot the dragonfly in this pond?",
+      "words": [
+        [
+          0,
+          "Can you spot"
+        ],
+        [
+          0.88,
+          "the dragonfly"
+        ],
+        [
+          1.84,
+          "in this pond?"
+        ]
+      ]
+    },
+    {
+      "scene": "dive",
+      "caption": "Look lower…",
+      "seconds": 1.2,
+      "source": "anatomy",
+      "speech": "Look a little lower.",
+      "words": [
+        [
+          3.1,
+          "Look a little"
+        ],
+        [
+          3.68,
+          "lower."
+        ]
+      ]
+    },
+    {
+      "scene": "anatomy",
+      "caption": "Six legs  /  Wing pads",
+      "seconds": 3.2333333333333334,
+      "source": "anatomy",
+      "speech": "See those six legs and the tiny wing pads?",
+      "words": [
+        [
+          4.3,
+          "See those"
+        ],
+        [
+          4.81,
+          "six legs"
+        ],
+        [
+          5.62,
+          "and the tiny"
+        ],
+        [
+          6.52,
+          "wing pads?"
+        ]
+      ]
+    },
+    {
+      "scene": "nymph",
+      "caption": "A dragonfly nymph",
+      "seconds": 3.533333333333333,
+      "source": "anatomy",
+      "speech": "That’s a dragonfly nymph. It lives underwater.",
+      "words": [
+        [
+          7.55,
+          "That’s a"
+        ],
+        [
+          8.16,
+          "dragonfly nymph."
+        ],
+        [
+          9.65,
+          "It lives"
+        ],
+        [
+          10.1,
+          "underwater."
+        ]
+      ]
+    },
+    {
+      "scene": "clue",
+      "caption": "One tiny clue",
+      "seconds": 2.6666666666666665,
+      "source": "nymph",
+      "speech": "And this little detail nearly fooled us.",
+      "words": [
+        [
+          11.08,
+          "And this"
+        ],
+        [
+          11.54,
+          "little detail"
+        ],
+        [
+          12.23,
+          "nearly fooled us."
+        ]
+      ]
+    },
+    {
+      "scene": "archive",
+      "caption": "10 Decembers",
+      "seconds": 4.933333333333334,
+      "source": "records",
+      "speech": "We searched ten Decembers of Portland-area photos for dragonflies and damselflies.",
+      "words": [
+        [
+          13.73,
+          "We searched"
+        ],
+        [
+          14.21,
+          "ten Decembers"
+        ],
+        [
+          15.01,
+          "of Portland-area"
+        ],
+        [
+          15.77,
+          "photos for"
+        ],
+        [
+          16.39,
+          "dragonflies"
+        ],
+        [
+          17.0,
+          "and damselflies."
+        ]
+      ]
+    },
+    {
+      "scene": "matches",
+      "caption": "5 records",
+      "seconds": 3.966666666666667,
+      "source": "records",
+      "speech": "Five records matched. The latest date? December 14th.",
+      "words": [
+        [
+          18.67,
+          "Five records"
+        ],
+        [
+          19.27,
+          "matched."
+        ],
+        [
+          19.99,
+          "The latest date?"
+        ],
+        [
+          21.12,
+          "December 14th."
+        ]
+      ]
+    },
+    {
+      "scene": "sort",
+      "caption": "1 nymph",
+      "seconds": 3.2333333333333334,
+      "source": "nymph",
+      "speech": "But take a closer look. That one’s a nymph.",
+      "words": [
+        [
+          22.64,
+          "But take"
+        ],
+        [
+          23.1,
+          "a closer look."
+        ],
+        [
+          24.43,
+          "That one’s"
+        ],
+        [
+          25.0,
+          "a nymph."
+        ]
+      ]
+    },
+    {
+      "scene": "adults",
+      "caption": "4 adult records",
+      "seconds": 5.066666666666666,
+      "source": "records",
+      "speech": "All four adult records came from one observer on December 1st.",
+      "words": [
+        [
+          25.88,
+          "All four"
+        ],
+        [
+          26.66,
+          "adult records"
+        ],
+        [
+          27.67,
+          "came from"
+        ],
+        [
+          28.24,
+          "one observer"
+        ],
+        [
+          29.0,
+          "on December 1st."
+        ]
+      ]
+    },
+    {
+      "scene": "span",
+      "caption": "91 minutes",
+      "seconds": 3.533333333333333,
+      "source": "records",
+      "speech": "The first and last were 91 minutes apart.",
+      "words": [
+        [
+          30.92,
+          "The first"
+        ],
+        [
+          31.52,
+          "and last"
+        ],
+        [
+          32.32,
+          "were 91"
+        ],
+        [
+          33.16,
+          "minutes apart."
+        ]
+      ]
+    },
+    {
+      "scene": "blanks",
+      "caption": "No records",
+      "seconds": 4.266666666666667,
+      "source": "records",
+      "speech": "So how many adults were out there on all those blank days?",
+      "words": [
+        [
+          34.48,
+          "So how many"
+        ],
+        [
+          35.27,
+          "adults"
+        ],
+        [
+          35.72,
+          "were out there"
+        ],
+        [
+          36.5,
+          "on all those"
+        ],
+        [
+          37.47,
+          "blank days?"
+        ]
+      ]
+    },
+    {
+      "scene": "effort",
+      "caption": "Did anyone look?",
+      "seconds": 2.533333333333333,
+      "source": "records",
+      "speech": "We don’t even know if anyone looked.",
+      "words": [
+        [
+          38.73,
+          "We don’t even"
+        ],
+        [
+          39.38,
+          "know if"
+        ],
+        [
+          39.83,
+          "anyone looked."
+        ]
+      ]
+    },
+    {
+      "scene": "walk",
+      "caption": "Walk the bank",
+      "seconds": 3.3,
+      "source": "trial",
+      "speech": "Try this. Walk the same bank for 20 minutes.",
+      "words": [
+        [
+          41.26,
+          "Try this."
+        ],
+        [
+          42.3,
+          "Walk the"
+        ],
+        [
+          42.69,
+          "same bank"
+        ],
+        [
+          43.22,
+          "for 20 minutes."
+        ]
+      ]
+    },
+    {
+      "scene": "tally",
+      "caption": "Count the adults",
+      "seconds": 3.533333333333333,
+      "source": "trial",
+      "speech": "Count the adults you spot. And if you don’t see a single one,",
+      "words": [
+        [
+          44.57,
+          "Count the adults"
+        ],
+        [
+          45.28,
+          "you spot."
+        ],
+        [
+          46.17,
+          "And if you"
+        ],
+        [
+          46.6,
+          "don’t see"
+        ],
+        [
+          47.0,
+          "a single one,"
+        ]
+      ]
+    },
+    {
+      "scene": "zero",
+      "caption": "Write down zero",
+      "seconds": 3.933333333333333,
+      "source": "trial",
+      "speech": "write down zero. Now we know you looked.",
+      "words": [
+        [
+          48.1,
+          "write down"
+        ],
+        [
+          48.66,
+          "zero."
+        ],
+        [
+          49.57,
+          "Now we know"
+        ],
+        [
+          50.17,
+          "you looked."
+        ]
+      ]
+    }
+  ]
+}
