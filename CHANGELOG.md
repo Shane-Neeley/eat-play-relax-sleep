@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Export a science explainer plan as a self-contained, editable HTML storyboard with frame-aligned beats and per-beat evidence links. Preview it without installing a renderer; its timed clips can serve as starting material for an optional HyperFrames render.
+- See the [animation stack](docs/ANIMATION_STACK.md) for where each tool fits. Remotion, Three.js, and FFmpeg stay on the existing path; research tools and footage restoration are not default dependencies.
+
 - [Make a vertical science explainer](docs/EXPLAINERS.md) with a source for each scene and optional narration. Check the timing before you render.
 
 - Render three original science films from an editable score, then add your narration, a motion-scored field opener and a sung signature for landscape films and Shorts. See [The Smallest Experiment](examples/the-smallest-experiment/README.md).

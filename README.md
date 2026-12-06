@@ -1,6 +1,6 @@
 # Eat Play Relax Sleep
 
-Eat Play Relax Sleep (EPRS) is a local-first, open-source music-production
+Eat Play Relax Sleep (EPRS) is a local-first music-production
 system for musicians and agents. It connects prompts, code, recordings,
 experiments, listening, visuals, and release preparation while keeping the
 source and decisions inspectable.
@@ -55,6 +55,7 @@ workflow too. Song-specific lessons belong in each song's ignored
 | Write or run BeatScript | [BeatScript](docs/BEATSCRIPT.md) |
 | Make bounded mid-roll musical decisions with Jev | [JEV conductor lane](docs/JEV.md) |
 | Use Sonic Pi | [Sonic Pi](docs/SONIC_PI.md) · [agent reference](.agents/skills/produce-music-locally/references/sonic-pi.md) |
+| Make a source-linked science short | [Science explainers](docs/EXPLAINERS.md) · [Animation stack](docs/ANIMATION_STACK.md) |
 | Record, mix, make visuals, or deliver video | [Recording](docs/RECORDING.md) · [Mixing](docs/MIXING.md) · [Pedalboard effects](docs/PEDALBOARD.md) · [Visuals](docs/VISUALS.md) · [Video](docs/VIDEO.md) |
 | Prepare a public release | [Releases](docs/RELEASES.md) · [Publication](docs/PUBLICATION.md) |
 | Contribute code, docs, or skills | [Contributing](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md) · [.agents skills](.agents/skills/README.md) |

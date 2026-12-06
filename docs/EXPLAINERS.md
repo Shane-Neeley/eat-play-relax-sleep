@@ -40,13 +40,14 @@ eprs explainer render plan.json --renderer scenes.py --voice voice.wav --output 
 ## Export an editable browser storyboard
 
 ```sh
-eprs explainer export-html plan.json --output build/storyboard/index.html
+./scripts/eprs explainer export-html examples/dragonfly/pond.json \
+  --output build/storyboard/index.html
 ```
 
 Open the HTML with `#preview` to step through the cards. The timed clips use
-the same rounded 30 fps plan as the Python renderer and carry source IDs and
-URLs as inert attributes. The file is silent and self-contained. This is an
-editable starting point for an optional [HyperFrames](ANIMATION_STACK.md)
+the same rounded 30 fps plan as the Python renderer. Each card carries an
+evidence ID and URL; **Source** opens that card’s reference only when clicked.
+The file is silent and self-contained. This is an editable starting point for an optional [HyperFrames](ANIMATION_STACK.md)
 render, not a video conversion or a replacement for the authored film.
 Nothing is installed, fetched, rendered, or published by the export command.
 
