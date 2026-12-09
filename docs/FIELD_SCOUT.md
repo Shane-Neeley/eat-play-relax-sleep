@@ -1,0 +1,130 @@
+# Field scout
+
+The field scout looks for iNaturalist records that break a pattern. It is the
+discovery step in front of CashForClankers explainers and EPRS science songs.
+It finds leads and ranks them. It never decides what is true. Every lead goes
+through the verification ladder below before it becomes a claim on screen or in
+a lyric.
+
+## How it fits with the other discovery tools
+
+- The matched-window slate (`~/Movies/<date>-Local-Nature/RANKED.md`) compares
+  this week with the same week in the last five years inside the Portland box
+  and pairs each lead with a film and song idea.
+- [WILDLIFE_SCOUT.md](WILDLIFE_SCOUT.md) ranks one recent page of observations
+  and finds rights-labelled audio and images.
+- `WILDLIFE_INSIGHTS.md` is the Python radar for effort-checked
+  baselines, phenology histograms, local-versus-global vagrant ratios and
+  rotating global sentinel regions.
+- This scout is the JavaScript one. It runs in Node or straight from a browser
+  page, which is how Claude's scheduled runs reach iNaturalist, and it adds
+  checks the others do not make: off-season flowering, first research-grade
+  record for an area plus a worldwide poleward-record test, dead-animal spikes
+  measured against the same dates in earlier years with a location cluster,
+  observer write-ups about leucistic, gynandromorph, hybrid or vagrant animals,
+  and worldwide first-ever or long-gap records.
+
+All of them feed one queue, `.eprs-local/scout/QUEUE.md`, so the same animal is
+not made twice. Pass taxa that are already planned with `--exclude`.
+
+## Run it
+
+Node 18+ on the Mac, from this checkout:
+
+```sh
+node scripts/inat-scout.mjs --profiles pnw,oregon,world \
+  --out .eprs-local/scout/$(date +%F) --ledger .eprs-local/scout/ledger.jsonl
+```
+
+Options: `--detectors surge,die_off`, `--until YYYY-MM-DD`, `--days 8`,
+`--budget 450`, `--exclude <taxon ids already planned>`. A full run uses about
+300 requests and takes six to eight minutes at iNaturalist's one-request-per-second
+pace. It writes `leads.json` and `LEADS.md` and appends reported lead keys to
+the ledger so tomorrow's run skips repeats for 21 days.
+
+In a browser (how Claude's scheduled runs reach iNaturalist): open any
+`https://api.inaturalist.org/v1/...` page, evaluate the file, then call
+`InatScout.start({...})`, poll `InatScout.status()`, and read
+`InatScout.result()` or `InatScout.markdown()`. The browser copy is cached in
+that origin's localStorage under `inatScout:<version>`. Bump `VERSION` in the
+script whenever it changes so cached copies refresh.
+
+## Profiles
+
+| Profile | Area | Detectors |
+|---|---|---|
+| `pnw` | Portland metro box (44.75 to 45.95 N, 123.40 to 121.65 W) | surge, off_season, off_season_flowering, first_for_area |
+| `oregon` | Oregon (place 10), including the coast and high desert | all seven |
+| `world` | Worldwide | die_off, oddity, rare_record |
+
+Add a profile in `PROFILES` for a trip, a new home base or a region in the news.
+
+## Detectors
+
+| Detector | Question | Main blind spot |
+|---|---|---|
+| `surge` | Is a species reported far more than in the same days of the last five years, after allowing for overall growth in reporting? | Bioblitzes, low tides, one keen photographer |
+| `off_season` | Is an insect, spider, amphibian, reptile or mollusc showing up in a month that holds 2% or less of its regional records, or none before this year? | Life stage. Larvae and overwintering adults can be normal |
+| `off_season_flowering` | Is a plant annotated as flowering in a month with few or no earlier flowering records here? | Annotations cover a minority of records. Garden escapes |
+| `first_for_area` | Is this the first research-grade record for the area, and is it farther north than any earlier research-grade record worldwide? | iNaturalist is not a range map. Museum and eBird history |
+| `die_off` | Are dead-annotated records of a species several times the usual share for these dates? | Several reports of one carcass, survey projects, molts annotated as dead |
+| `oddity` | Does an observer describe a leucistic, melanistic, gynandromorph, hybrid, vagrant or first-record animal? | It is the observer's claim, not a community finding |
+| `rare_record` | Is a popular recent record of a species with almost no iNaturalist history the first ever, or the first in eight or more years? | Rarely photographed is not the same as rare |
+
+A zero historical count has no fold change. For a mortality lead, check how many individual animals an independent source confirms. The scout omits hidden locations from maps, clusters and poleward tests. If iNaturalist returns HTTP 429, the run saves its completed detectors and stops querying the API.
+
+The scout also checks the top animal leads for CC0 or CC BY sound recordings on
+iNaturalist, because every EPRS animal song needs real, credited animal audio.
+It checks the top leads for CC0 or CC BY photos too, and says whether the
+example observation's own photo can be reused. Shane wants the real organism on
+screen, so real credited photos of the actual organism carry every Short and
+video, and every film gets a song or music. Silent animation-only cuts were
+rated bad. Photos under CC BY-NC, CC BY-ND or all rights reserved need the
+observer's written permission first (see the inaturalist-api skill's rights
+notes).
+
+Scores weigh the detector's strength, research grade, a common name, a group
+people tend to care about, and the area (Portland first, then Oregon, then the
+world). Scores sort a reading list. They are not evidence.
+
+## Verification ladder
+
+Do these in order and stop at the first failure.
+
+1. Open the observation. Confirm the ID, the date it was seen (not uploaded),
+   wild status and life stage.
+2. Recompute the central number from the linked query.
+3. Look for the boring explanation: effort, an event, one observer, a project,
+   a garden, a molt, a misread annotation.
+4. Find an independent source: a state agency, a records committee, eBird,
+   a museum, GBIF, a paper, or a news report quoting a scientist.
+5. Write the one-sentence finding and the observation that could prove it wrong.
+6. Check rights for every photo and sound you plan to show or sample.
+
+A lead that fails stays in the ledger as `rejected` with the reason. That
+history is how the scout gets better.
+
+## From lead to Short, video and song
+
+Use the Sargasso pattern from SOUL.md. Start with the mystery, give the viewer a
+clue they can check, let each discovery change the question, and end with a
+better question they can take outside. A strong lead can become:
+
+- a Short (`eprs explainer`, 1080 by 1920) that asks the viewer to predict,
+- a regular video built around an EPRS science song that explains the finding
+  with real, credited animal audio, and
+- a field test the audience can repeat and report back on iNaturalist.
+
+Titles, narration, captions and lyrics follow Shane's voice (`~/VOICE.md` and the
+voice skill): plain words, contractions, no em dashes, and humor that is dry,
+folksy or delighted and helps explain the evidence. The joke can be big. The
+facts underneath it stay exact.
+
+## Ledger and dogfooding
+
+`.eprs-local/scout/ledger.jsonl` holds one line per reported lead with its
+status: `new`, `verified`, `rejected` (with reason), `claimed` (with the story
+folder), `published` (with the video ID). The weekly method review reads it and
+tunes thresholds, terms and weights based on which detectors produced
+publishable stories and which kept producing noise. Record each change and the
+reason in `.eprs-local/scout/METHOD_LOG.md` and bump the script version.

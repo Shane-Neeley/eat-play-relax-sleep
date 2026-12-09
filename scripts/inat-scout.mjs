@@ -1,0 +1,737 @@
+// iNaturalist field anomaly scout for CashForClankers and EPRS.
+//
+// Finds observations that break a pattern: animals active in the wrong month,
+// plants flowering out of season, first records for an area, poleward records,
+// spikes in dead animals, write-ups describing unusual individuals, and rarely
+// documented species. It ranks leads. A person or agent still verifies each one.
+//
+// No dependencies. Runs two ways:
+//   Node 18+:  node scripts/inat-scout.mjs --profiles pnw,oregon,world \
+//                --until 2026-12-08 --out .eprs-local/scout/2026-12-08 \
+//                --ledger .eprs-local/scout/ledger.jsonl
+//   Browser:   evaluate this file in a page on https://api.inaturalist.org, then
+//                InatScout.start({ profiles: ['pnw', 'oregon', 'world'] })
+//                InatScout.status()        // poll until state is "done"
+//                InatScout.markdown()      // the report
+//
+// See docs/FIELD_SCOUT.md for what each detector means and what it cannot show.
+(() => {
+  const VERSION = '1.3.1';
+  const API = 'https://api.inaturalist.org/v1';
+  const WEB = 'https://www.inaturalist.org/observations';
+  const DAY = 86400000;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  const RG = { quality_grade: 'research', captive: 'false', verifiable: 'true' };
+  const VERIFIABLE = { captive: 'false', verifiable: 'true' };
+  const SEASONAL_FAUNA = ['Insecta', 'Arachnida', 'Amphibia', 'Reptilia', 'Mollusca'];
+  const EDGE_FAUNA = ['Aves', 'Insecta', 'Amphibia', 'Reptilia', 'Mammalia',
+    'Actinopterygii', 'Mollusca', 'Arachnida'];
+  const CHARISMATIC = new Set(['Aves', 'Mammalia', 'Amphibia', 'Reptilia',
+    'Actinopterygii', 'Mollusca']);
+  const ODDITY_TERMS = ['leucistic', 'albino', 'melanistic', 'erythristic',
+    'xanthochromic', 'gynandromorph', 'hybrid', 'aberrant', 'deformed',
+    'two-headed', 'vagrant', 'range extension', 'first record', 'never seen'];
+
+  const PROFILES = {
+    pnw: {
+      label: 'Portland metro, SW Washington, western Gorge, northern Willamette Valley',
+      box: { swlat: 44.75, swlng: -123.4, nelat: 45.95, nelng: -121.65 },
+      weight: 1.3,
+      detectors: ['surge', 'off_season', 'off_season_flowering', 'first_for_area'],
+    },
+    oregon: {
+      label: 'Oregon',
+      place_id: 10,
+      weight: 1.15,
+      detectors: ['surge', 'off_season', 'off_season_flowering', 'first_for_area',
+        'die_off', 'oddity', 'rare_record'],
+    },
+    world: {
+      label: 'Worldwide',
+      weight: 1,
+      detectors: ['die_off', 'oddity', 'rare_record'],
+    },
+  };
+
+  const DEFAULTS = {
+    profiles: ['pnw', 'oregon', 'world'],
+    until: null,          // YYYY-MM-DD, default today (UTC)
+    days: 8,              // recent window for most detectors
+    dieOffDays: 14,
+    oddityDays: 21,
+    priorYears: 5,
+    budget: 450,          // hard cap on API requests per run
+    delayMs: 1300,        // iNaturalist asks for about one request per second; other agents share the IP
+    timeoutMs: 30000,     // abandon a hung request, then retry it once
+    userAgent: 'CashForClankers-field-scout/1.0 (+https://www.youtube.com/@CashForClankers)',
+    cooldownDays: 21,     // skip a lead key reported within this many days
+    seen: [],             // [{ key, date }] from earlier runs
+    exclude: [],          // taxon ids already planned elsewhere
+    enrichSounds: 12,     // check reusable sounds for the top N animal leads
+    enrichPhotos: 12,     // find CC0/CC BY photos for the top N leads so videos can show the real thing
+    maxLeads: 40,
+    // Tuning knobs. The weekly method review adjusts these through
+    // .eprs-local/scout/config.json instead of editing code.
+    thresholds: {
+      surgeMinCount: 5, surgeIndex: 4,
+      offSeasonShare: 0.02, offSeasonMinBase: 40, floweringMinBase: 25,
+      firstMaxPrior: 2,
+      dieOffLocalMin: 3, dieOffWorldMin: 12, dieOffIndex: 2,
+      rareMaxTotal: 120, rareGapYears: 8,
+    },
+    oddityTerms: ODDITY_TERMS,
+    profileOverrides: {}, // e.g. { fortrock: { label, box, weight, detectors } }
+  };
+
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const round = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+  const chunk = (xs, n) => xs.reduce((a, x, i) => (i % n ? a[a.length - 1].push(x) : a.push([x]), a), []);
+  const isBrowser = typeof window !== 'undefined' || typeof importScripts === 'function';
+
+  function client(cfg, log) {
+    let last = 0;
+    let used = 0;
+    let throttleError = null;
+    async function get(path, params = {}) {
+      if (throttleError) throw throttleError;
+      if (used >= cfg.budget) throw Object.assign(new Error('request budget spent'), { budget: true });
+      const wait = last + cfg.delayMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+      }
+      const headers = isBrowser ? {} : { 'User-Agent': cfg.userAgent };
+      for (let attempt = 0; ; attempt += 1) {
+        last = Date.now();
+        used += 1;
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctl ? setTimeout(() => ctl.abort(), cfg.timeoutMs) : null;
+        try {
+          const res = await fetch(`${API}${path}?${qs}`, { headers, signal: ctl ? ctl.signal : undefined });
+          if (res.status === 429) {
+            throttleError = Object.assign(new Error(`iNaturalist returned 429 for ${path}`), { throttled: true });
+            throw throttleError;
+          }
+          if (res.status >= 500 && attempt === 0) throw Object.assign(new Error(`HTTP ${res.status}`), { retry: true });
+          if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
+          return await res.json();
+        } catch (e) {
+          const transient = e.retry || e.name === 'AbortError' || e.name === 'TypeError';
+          if (attempt > 0 || !transient || e.throttled || used >= cfg.budget) throw e;
+          log(`retrying ${path} after ${e.message}`);
+          await sleep(5000);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+    }
+    return { get, used: () => used };
+  }
+
+  const areaParams = (p) => (p.place_id ? { place_id: p.place_id } : p.box ? { ...p.box } : {});
+  const webUrl = (params) => `${WEB}?${new URLSearchParams(Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)]))}`;
+
+  function taxonInfo(t) {
+    if (!t) return null;
+    return {
+      id: t.id, name: t.name, common: t.preferred_common_name || null, rank: t.rank,
+      iconic: t.iconic_taxon_name || null, inat_total: t.observations_count ?? null,
+      threatened: t.threatened ?? null, endemic: t.endemic ?? null, introduced: t.introduced ?? null,
+      wiki: t.wikipedia_url || null,
+    };
+  }
+
+  function hiddenLocation(o) {
+    return Boolean(o.obscured) || [o.geoprivacy, o.taxon_geoprivacy].some((v) => v === 'private' || v === 'obscured');
+  }
+
+  function obsInfo(o) {
+    const obscured = hiddenLocation(o);
+    let lat = null;
+    let lng = null;
+    if (!obscured && o.geojson && Array.isArray(o.geojson.coordinates)) [lng, lat] = o.geojson.coordinates;
+    else if (!obscured && typeof o.location === 'string') [lat, lng] = o.location.split(',').map(Number);
+    const photo = o.photos && o.photos[0];
+    return {
+      id: o.id, url: `https://www.inaturalist.org/observations/${o.id}`,
+      observed_on: o.observed_on || (o.time_observed_at || '').slice(0, 10) || null,
+      place: obscured ? null : o.place_guess || null, lat, lng, obscured, quality: o.quality_grade,
+      user: o.user ? o.user.login : null, faves: o.faves_count || 0,
+      photo: photo && photo.url ? photo.url.replace('/square.', '/medium.') : null,
+      photo_license: photo ? photo.license_code || 'all rights reserved' : null,
+      sounds: (o.sounds || []).length,
+      description: !obscured && o.description ? o.description.replace(/\s+/g, ' ').slice(0, 240) : null,
+    };
+  }
+
+  // Sum species_counts rows into the requested species ids, folding subspecies in.
+  function countsFor(results, ids) {
+    const want = new Set(ids);
+    const out = new Map(ids.map((id) => [id, 0]));
+    for (const r of results || []) {
+      const lineage = [r.taxon.id, ...(r.taxon.ancestor_ids || [])];
+      const hit = lineage.find((id) => want.has(id));
+      if (hit !== undefined) out.set(hit, out.get(hit) + r.count);
+    }
+    return out;
+  }
+
+  async function countsByIds(c, base, ids) {
+    const total = new Map(ids.map((id) => [id, 0]));
+    for (const part of chunk(ids, 120)) {
+      const res = await c.get('/observations/species_counts', { ...base, taxon_id: part.join(','), per_page: 500 });
+      for (const [id, n] of countsFor(res.results, part)) total.set(id, total.get(id) + n);
+    }
+    return total;
+  }
+
+  function windows(cfg, until, days) {
+    const end = new Date(until);
+    const out = [];
+    for (let k = 0; k <= cfg.priorYears; k += 1) {
+      const e = new Date(Date.UTC(end.getUTCFullYear() - k, end.getUTCMonth(), end.getUTCDate()));
+      const s = new Date(e.getTime() - (days - 1) * DAY);
+      out.push({ year: e.getUTCFullYear(), d1: iso(s), d2: iso(e) });
+    }
+    return out; // out[0] is the current window
+  }
+
+  async function windowSpecies(c, base, d1, d2, iconic) {
+    const res = await c.get('/observations/species_counts', {
+      ...base, d1, d2, per_page: 500, iconic_taxa: iconic ? iconic.join(',') : undefined,
+    });
+    return (res.results || []).filter((r) => r.taxon.rank === 'species')
+      .map((r) => ({ count: r.count, taxon: r.taxon }));
+  }
+
+  async function sampleObs(c, params, n = 30) {
+    const res = await c.get('/observations', { ...params, per_page: n, order_by: 'observed_on', order: 'desc' });
+    return (res.results || []).map(obsInfo);
+  }
+
+  function observerStats(obs) {
+    const users = new Set(obs.map((o) => o.user).filter(Boolean));
+    const days = new Set(obs.filter((o) => o.user && o.observed_on).map((o) => `${o.user}|${o.observed_on}`));
+    return { observers: users.size, observer_days: days.size };
+  }
+
+  function pickSample(obs) {
+    return obs.find((o) => o.quality === 'research' && !o.obscured && o.photo)
+      || obs.find((o) => o.photo) || obs[0] || null;
+  }
+
+  // ---------- detectors ----------
+
+  // Window count well above the same window in earlier years, after allowing for
+  // the overall growth in iNaturalist reporting in the area.
+  async function surge(ctx, p) {
+    const { c, cfg } = ctx;
+    const base = { ...areaParams(p), ...RG };
+    const wins = windows(cfg, ctx.until, cfg.days);
+    const now = await windowSpecies(c, base, wins[0].d1, wins[0].d2);
+    const cands = now.filter((r) => r.count >= ctx.th.surgeMinCount && !ctx.skip(r.taxon.id)).slice(0, 240);
+    if (!cands.length) return [];
+    const ids = cands.map((r) => r.taxon.id);
+    const effort = [];
+    const prior = new Map(ids.map((id) => [id, 0]));
+    for (const w of wins) {
+      const tot = await c.get('/observations', { ...base, d1: w.d1, d2: w.d2, per_page: 0 });
+      effort.push(tot.total_results || 0);
+      if (w === wins[0]) continue;
+      const m = await countsByIds(c, { ...base, d1: w.d1, d2: w.d2 }, ids);
+      for (const [id, n] of m) prior.set(id, prior.get(id) + n);
+    }
+    const effortNow = effort[0] || 1;
+    const effortPrior = effort.slice(1).reduce((a, b) => a + b, 0) || 1;
+    const flagged = [];
+    for (const r of cands) {
+      const before = prior.get(r.taxon.id);
+      const index = (r.count / effortNow) / ((before + 0.5) / effortPrior);
+      if (index >= ctx.th.surgeIndex) flagged.push({ r, before, index });
+    }
+    flagged.sort((a, b) => b.index - a.index);
+    const leads = [];
+    for (const f of flagged.slice(0, 8)) {
+      const obs = await sampleObs(c, { ...base, taxon_id: f.r.taxon.id, d1: wins[0].d1, d2: wins[0].d2 });
+      const st = observerStats(obs);
+      const t = taxonInfo(f.r.taxon);
+      const caveats = [];
+      if (st.observers <= 1) caveats.push('One observer made every report; this may be one person\'s effort, not the animal.');
+      if (st.observer_days <= 2) caveats.push('Few observer-days; one event or bioblitz can do this.');
+      leads.push(makeLead(ctx, p, 'surge', t, pickSample(obs), {
+        strength: clamp(Math.log2(f.index) / 5) * (st.observers >= 3 ? 1 : 0.6),
+        title: `${name(t)} reports jumped in ${p.label}: ${f.r.count} in ${cfg.days} days vs ${f.before} in the same days of the previous ${cfg.priorYears} years combined`,
+        metrics: { window: `${wins[0].d1}..${wins[0].d2}`, count: f.r.count, prior_same_window: f.before, effort_now: effortNow, effort_prior: effortPrior, effort_adjusted_index: round(f.index, 1), ...st },
+        caveats,
+        checks: ['Look for a bioblitz, tide event or project behind the cluster.', 'Check a second source (eBird, state agency, local list) for the same signal.'],
+        links: { query: webUrl({ ...base, taxon_id: t.id, d1: wins[0].d1, d2: wins[0].d2 }) },
+      }));
+    }
+    return leads;
+  }
+
+  // Species active (or flowering) in a month that holds a tiny share of their
+  // all-time regional records, or no earlier records at all.
+  async function offSeason(ctx, p, flowering) {
+    const { c, cfg } = ctx;
+    const until = new Date(ctx.until);
+    const month = until.getUTCMonth() + 1;
+    const d1 = iso(until.getTime() - (cfg.days - 1) * DAY);
+    const d2 = iso(until);
+    const term = flowering ? { term_id: 12, term_value_id: 13 } : {};
+    const base = { ...areaParams(p), ...RG, ...term };
+    const now = await windowSpecies(c, base, d1, d2, flowering ? ['Plantae'] : SEASONAL_FAUNA);
+    const cands = now.filter((r) => !ctx.skip(r.taxon.id)).slice(0, 360);
+    if (!cands.length) return [];
+    const ids = cands.map((r) => r.taxon.id);
+    const all = await countsByIds(c, base, ids);
+    const inMonth = await countsByIds(c, { ...base, month }, ids);
+    const priorMonth = await countsByIds(c, { ...base, month, d2: `${until.getUTCFullYear() - 1}-12-31` }, ids);
+    const minBase = flowering ? ctx.th.floweringMinBase : ctx.th.offSeasonMinBase;
+    const flagged = [];
+    for (const r of cands) {
+      const total = all.get(r.taxon.id);
+      const m = inMonth.get(r.taxon.id);
+      const pm = priorMonth.get(r.taxon.id);
+      if (total < minBase) continue;
+      const share = m / total;
+      if (share <= ctx.th.offSeasonShare || pm === 0) flagged.push({ r, total, m, pm, share });
+    }
+    flagged.sort((a, b) => (b.pm === 0) - (a.pm === 0) || a.share - b.share);
+    const leads = [];
+    const kind = flowering ? 'off_season_flowering' : 'off_season';
+    for (const f of flagged.slice(0, 8)) {
+      const hist = await c.get('/observations/histogram', { ...base, taxon_id: f.r.taxon.id, interval: 'month_of_year' });
+      const h = (hist.results && hist.results.month_of_year) || {};
+      const peak = Object.entries(h).sort((a, b) => b[1] - a[1])[0];
+      const obs = await sampleObs(c, { ...base, taxon_id: f.r.taxon.id, d1, d2 }, 10);
+      const t = taxonInfo(f.r.taxon);
+      const verb = flowering ? 'flowering' : 'recorded';
+      const first = f.pm === 0;
+      leads.push(makeLead(ctx, p, kind, t, pickSample(obs), {
+        strength: first ? 0.95 : clamp(Math.log10(1 / Math.max(f.share, 0.0005)) / 3) * clamp(f.r.count / 3 + 0.4),
+        title: first
+          ? `${name(t)} ${verb} in ${MONTHS[month - 1]}: no earlier ${MONTHS[month - 1]} research-grade records in ${p.label} among ${f.total}`
+          : `${name(t)} ${verb} in ${MONTHS[month - 1]}: only ${round(100 * f.share, 1)}% of ${f.total} ${p.label} records fall in this month (peak: ${peak ? MONTHS[Number(peak[0]) - 1] : '?'})`,
+        metrics: { window: `${d1}..${d2}`, count: f.r.count, month_all_years: f.m, month_before_this_year: f.pm, all_time: f.total, share_in_month: round(f.share, 4), month_of_year: h },
+        caveats: [
+          'Reporting effort grows each year, so a first record can reflect more people looking.',
+          ...(flowering ? ['Flowering comes from community annotations, which cover a minority of records; check the photo shows open flowers and a wild plant.'] : ['Check life stage: larvae, nymphs and overwintering adults can be normal in winter.']),
+        ],
+        checks: ['Open the observation and confirm the ID and date.', 'Find a published phenology or flight season for the species in this region.', 'Look for recent warm spells or other weather that could explain it.'],
+        links: { query: webUrl({ ...base, taxon_id: t.id, d1, d2 }), month_profile: webUrl({ ...base, taxon_id: t.id }) },
+      }));
+    }
+    return leads;
+  }
+
+  // First research-grade record for the area, then a poleward check worldwide.
+  async function firstForArea(ctx, p) {
+    const { c, cfg } = ctx;
+    const until = new Date(ctx.until);
+    const d1 = iso(until.getTime() - (cfg.days - 1) * DAY);
+    const d2 = iso(until);
+    const base = { ...areaParams(p), ...RG };
+    const now = await windowSpecies(c, base, d1, d2, EDGE_FAUNA);
+    const cands = now.filter((r) => !ctx.skip(r.taxon.id));
+    if (!cands.length) return [];
+    const ids = cands.map((r) => r.taxon.id);
+    const before = await countsByIds(c, { ...base, d2: iso(until.getTime() - cfg.days * DAY) }, ids);
+    const flagged = cands.map((r) => ({ r, prior: before.get(r.taxon.id) }))
+      .filter((f) => f.prior <= ctx.th.firstMaxPrior).sort((a, b) => a.prior - b.prior || b.r.count - a.r.count);
+    const leads = [];
+    for (const f of flagged.slice(0, 10)) {
+      const obs = await sampleObs(c, { ...base, taxon_id: f.r.taxon.id, d1, d2 }, 20);
+      const located = obs.filter((o) => o.lat !== null);
+      const north = located.sort((a, b) => b.lat - a.lat)[0];
+      let poleward = null;
+      if (north && north.lat > 0) {
+        const res = await c.get('/observations', {
+          ...RG, taxon_id: f.r.taxon.id, swlat: round(north.lat - 0.001, 4), nelat: 90,
+          swlng: -180, nelng: 180, d2: iso(new Date(north.observed_on).getTime() - DAY), per_page: 0,
+        });
+        poleward = res.total_results === 0;
+      }
+      const st = observerStats(obs);
+      const t = taxonInfo(f.r.taxon);
+      const titleBits = [];
+      titleBits.push(f.prior === 0 ? `first research-grade iNaturalist record for ${p.label}` : `only ${f.prior} earlier research-grade record${f.prior === 1 ? '' : 's'} in ${p.label}`);
+      if (poleward) titleBits.push('and farther north than any earlier research-grade record worldwide');
+      leads.push(makeLead(ctx, p, 'first_for_area', t, pickSample(obs) || north, {
+        strength: (f.prior === 0 ? 0.85 : 0.55) + (poleward ? 0.35 : 0),
+        title: `${name(t)}: ${titleBits.join(' ')}`,
+        metrics: { window: `${d1}..${d2}`, count: f.r.count, prior_in_area: f.prior, poleward_record: poleward, northernmost_lat: north ? north.lat : null, ...st },
+        caveats: [
+          'iNaturalist is not a range map. Museum, eBird and agency records may already include this species here.',
+          ...(t.inat_total !== null && t.inat_total < 500 ? ['Few iNaturalist records exist worldwide, so a "first" here is weak evidence of range change.'] : []),
+          ...(obs.some((o) => o.obscured) ? ['Records with hidden locations were excluded from the poleward check.'] : []),
+        ],
+        checks: ['Search the state records committee, eBird or a regional checklist for earlier records.', 'Rule out escaped, released or transported animals.', 'Ask whether recent weather or currents could carry it here.'],
+        links: { query: webUrl({ ...base, taxon_id: t.id, d1, d2 }), before: webUrl({ ...base, taxon_id: t.id }) },
+      }));
+    }
+    return leads;
+  }
+
+  // Dead-annotated records far above the same window in earlier years.
+  async function dieOff(ctx, p) {
+    const { c, cfg } = ctx;
+    const local = Boolean(p.place_id || p.box);
+    const base = { ...areaParams(p), ...VERIFIABLE };
+    const dead = { term_id: 17, term_value_id: 19 };
+    const wins = windows(cfg, ctx.until, cfg.dieOffDays);
+    const now = await windowSpecies(c, { ...base, ...dead }, wins[0].d1, wins[0].d2);
+    const minDead = local ? ctx.th.dieOffLocalMin : ctx.th.dieOffWorldMin;
+    const cands = now.filter((r) => r.count >= minDead && !ctx.skip(r.taxon.id)).slice(0, 120);
+    if (!cands.length) return [];
+    const ids = cands.map((r) => r.taxon.id);
+    const deadPrior = new Map(ids.map((id) => [id, 0]));
+    const allPrior = new Map(ids.map((id) => [id, 0]));
+    let allNow = new Map();
+    for (const w of wins) {
+      const a = await countsByIds(c, { ...base, d1: w.d1, d2: w.d2 }, ids);
+      if (w === wins[0]) { allNow = a; continue; }
+      const d = await countsByIds(c, { ...base, ...dead, d1: w.d1, d2: w.d2 }, ids);
+      for (const id of ids) { deadPrior.set(id, deadPrior.get(id) + d.get(id)); allPrior.set(id, allPrior.get(id) + a.get(id)); }
+    }
+    const flagged = [];
+    for (const r of cands) {
+      const id = r.taxon.id;
+      const meanPrior = deadPrior.get(id) / cfg.priorYears;
+      const shareNow = r.count / Math.max(allNow.get(id), r.count);
+      const sharePrior = (deadPrior.get(id) + 0.5) / (allPrior.get(id) + 1);
+      const index = shareNow / sharePrior;
+      if (r.count >= 3 * (meanPrior + 1) && index >= ctx.th.dieOffIndex) flagged.push({ r, meanPrior, shareNow, sharePrior, index });
+    }
+    flagged.sort((a, b) => b.r.count * Math.log2(b.index) - a.r.count * Math.log2(a.index));
+    const leads = [];
+    for (const f of flagged.slice(0, 6)) {
+      const obs = await sampleObs(c, { ...base, ...dead, taxon_id: f.r.taxon.id, d1: wins[0].d1, d2: wins[0].d2 }, 100);
+      const grid = new Map();
+      for (const o of obs) {
+        if (o.lat === null) continue;
+        const k = `${Math.round(o.lat * 2) / 2},${Math.round(o.lng * 2) / 2}`;
+        grid.set(k, [...(grid.get(k) || []), o]);
+      }
+      const cluster = [...grid.values()].sort((a, b) => b.length - a.length)[0] || [];
+      const st = observerStats(obs);
+      const t = taxonInfo(f.r.taxon);
+      const historical = f.meanPrior > 0
+        ? `${round(f.r.count / f.meanPrior, 1)} times the matched-window mean`
+        : `no dead-annotated records in ${cfg.priorYears} matched prior windows`;
+      const location = cluster.length > 1 && cluster[0].place ? `; largest sampled cluster near ${cluster[0].place}` : '';
+      leads.push(makeLead(ctx, p, 'die_off', t, pickSample(cluster.length ? cluster : obs), {
+        strength: clamp(Math.log2(f.index) / 4) * clamp(f.r.count / 15 + 0.35) * (st.observers >= 3 ? 1 : 0.6),
+        title: `${f.r.count} dead-annotated records of ${name(t)} in ${cfg.dieOffDays} days${local ? ` in ${p.label}` : ''}; ${historical}${location}`,
+        metrics: { window: `${wins[0].d1}..${wins[0].d2}`, dead_now: f.r.count, dead_mean_prior_years: round(f.meanPrior, 1), dead_share_now: round(f.shareNow, 3), dead_share_prior: round(f.sharePrior, 3), largest_cluster: cluster.length, ...st },
+        caveats: ['Several observers may document the same animal. Check independent evidence before counting individuals.', 'Roadkill and beach-survey projects change effort quickly.', 'Molts and shells are sometimes annotated as dead.', 'Dead annotations cover only part of the records.'],
+        checks: ['Look for an agency notice: avian flu, a fish kill, a harmful algal bloom, a marine heatwave, a storm or a freeze.', 'Check whether one survey project produced the cluster.', 'Do not show identifiable carcass photos without care; use illustration where possible.'],
+        links: { query: webUrl({ ...base, ...dead, taxon_id: t.id, d1: wins[0].d1, d2: wins[0].d2 }) },
+      }));
+    }
+    return leads;
+  }
+
+  // Observer write-ups that describe an unusual individual or record.
+  async function oddity(ctx, p) {
+    const { c, cfg } = ctx;
+    const until = new Date(ctx.until);
+    const d1 = iso(until.getTime() - (cfg.oddityDays - 1) * DAY);
+    const base = { ...areaParams(p), ...VERIFIABLE };
+    const seenObs = new Set();
+    const hits = [];
+    for (const term of cfg.oddityTerms) {
+      const res = await c.get('/observations', { ...base, q: term, search_on: 'description', d1, d2: iso(until), per_page: 20, order_by: 'votes', order: 'desc' });
+      for (const o of res.results || []) {
+        if (seenObs.has(o.id) || !o.taxon || ctx.skip(o.taxon.id)) continue;
+        const text = (o.description || '').toLowerCase();
+        const at = text.indexOf(term);
+        if (at < 0) continue;
+        if (/\b(not|no|isn't|non)\b[\s-]*$/.test(text.slice(Math.max(0, at - 8), at))) continue;
+        seenObs.add(o.id);
+        hits.push({ o, term });
+      }
+    }
+    hits.sort((a, b) => (b.o.faves_count || 0) - (a.o.faves_count || 0)
+      || (b.o.quality_grade === 'research') - (a.o.quality_grade === 'research'));
+    return hits.slice(0, 8).map(({ o, term }) => {
+      const t = taxonInfo(o.taxon);
+      const info = obsInfo(o);
+      return makeLead(ctx, p, 'oddity', t, info, {
+        key: `oddity:${o.id}`,
+        strength: 0.35 + clamp((o.faves_count || 0) / 25, 0, 0.4) + (o.quality_grade === 'research' ? 0.1 : 0),
+        title: `Observer describes a ${term} ${name(t)} (${info.place || p.label})`,
+        metrics: { term, faves: o.faves_count || 0, quality: o.quality_grade, observed_on: info.observed_on },
+        caveats: ['This is the observer\'s description, not a community finding. Lighting and wear often mimic color mutations.'],
+        checks: ['Read the full write-up and comments.', 'Ask an expert or compare with documented cases before saying the term on screen.'],
+        links: { query: webUrl({ ...base, q: term, search_on: 'description', d1 }) },
+      });
+    });
+  }
+
+  // Popular recent records of species that iNaturalist has almost never seen,
+  // with the gap since the previous research-grade record.
+  async function rareRecord(ctx, p) {
+    const { c, cfg } = ctx;
+    const until = new Date(ctx.until);
+    const d1 = iso(until.getTime() - (cfg.days - 1) * DAY);
+    const base = { ...areaParams(p), ...RG };
+    const res = await c.get('/observations', { ...base, d1, d2: iso(until), per_page: 200, order_by: 'votes', order: 'desc' });
+    const byTaxon = new Map();
+    for (const o of res.results || []) {
+      if (!o.taxon || o.taxon.rank !== 'species' || ctx.skip(o.taxon.id)) continue;
+      if ((o.taxon.observations_count || 0) > ctx.th.rareMaxTotal) continue;
+      if (!byTaxon.has(o.taxon.id)) byTaxon.set(o.taxon.id, o);
+    }
+    const cands = [...byTaxon.values()].sort((a, b) => (b.faves_count || 0) - (a.faves_count || 0)).slice(0, 14);
+    const leads = [];
+    for (const o of cands) {
+      const info = obsInfo(o);
+      if (!info.observed_on) continue;
+      const prior = await c.get('/observations', { ...RG, taxon_id: o.taxon.id, d2: iso(new Date(info.observed_on).getTime() - DAY), per_page: 1, order_by: 'observed_on', order: 'desc' });
+      const n = prior.total_results || 0;
+      const lastPrior = n ? (prior.results[0] && prior.results[0].observed_on) : null;
+      const gapYears = lastPrior ? (new Date(info.observed_on) - new Date(lastPrior)) / (365.25 * DAY) : null;
+      const t = taxonInfo(o.taxon);
+      let title;
+      let strength;
+      if (n === 0) { title = `First research-grade iNaturalist record ever of ${name(t)} (${info.place || p.label})`; strength = 0.9; }
+      else if (gapYears !== null && gapYears >= ctx.th.rareGapYears) { title = `${name(t)} documented again after ${round(gapYears, 0)} years without a research-grade iNaturalist record (${info.place || p.label})`; strength = 0.8; }
+      else { title = `${name(t)}: one of only ${t.inat_total} iNaturalist records worldwide (${info.place || p.label})`; strength = 0.45; }
+      leads.push(makeLead(ctx, p, 'rare_record', t, info, {
+        strength: strength + clamp((o.faves_count || 0) / 40, 0, 0.2),
+        title,
+        metrics: { prior_research_grade: n, last_prior: lastPrior, gap_years: gapYears === null ? null : round(gapYears, 1), inat_total: t.inat_total, faves: o.faves_count || 0 },
+        caveats: ['Rarely recorded on iNaturalist often means rarely photographed or hard to identify, not rare in nature.'],
+        checks: ['Check GBIF and the literature for the true record history.', 'Confirm identifiers are specialists for this group.'],
+        links: { query: webUrl({ taxon_id: t.id, quality_grade: 'research' }) },
+      }));
+    }
+    return leads;
+  }
+
+  // ---------- assembly ----------
+
+  const name = (t) => (t.common ? `${t.common} (${t.name})` : t.name);
+
+  function makeLead(ctx, p, detector, taxon, sample, x) {
+    const evidence = sample && sample.quality === 'research' ? 1 : 0.7;
+    const hook = (taxon && taxon.common ? 1 : 0.8) * (taxon && CHARISMATIC.has(taxon.iconic) ? 1.15 : 1);
+    return {
+      key: x.key || `${detector}:${taxon ? taxon.id : 'none'}:${p.id}`,
+      detector, profile: p.id, area: p.label,
+      score: round(x.strength * evidence * hook * p.weight, 3),
+      title: x.title, taxon, sample, metrics: x.metrics,
+      caveats: x.caveats || [], checks: x.checks || [], links: x.links || {},
+    };
+  }
+
+  async function enrichSounds(ctx, leads) {
+    const animals = leads.filter((l) => l.taxon && l.taxon.iconic && !['Plantae', 'Fungi', 'Chromista', 'Protozoa'].includes(l.taxon.iconic));
+    for (const l of animals.slice(0, ctx.cfg.enrichSounds)) {
+      try {
+        const res = await ctx.c.get('/observations', { taxon_id: l.taxon.id, sounds: 'true', sound_license: 'cc0,cc-by', ...RG, per_page: 3, order_by: 'votes', order: 'desc' });
+        l.sound_seeds = {
+          reusable_recordings: res.total_results || 0,
+          examples: (res.results || []).flatMap((o) => (o.sounds || []).filter((s) => ['cc0', 'cc-by'].includes(s.license_code))
+            .slice(0, 1).map((s) => ({ observation: `https://www.inaturalist.org/observations/${o.id}`, sound_id: s.id, file: s.file_url, license: s.license_code, attribution: s.attribution, place: hiddenLocation(o) ? null : o.place_guess }))),
+        };
+      } catch (e) {
+        if (e.throttled) throw e;
+        if (e.budget) break;
+      }
+    }
+  }
+
+  // Videos should show the real organism. Prefer the lead's own photo when its
+  // license allows reuse; otherwise find CC0/CC BY photos of the same taxon.
+  async function enrichPhotos(ctx, leads) {
+    const reusable = (lic) => ['cc0', 'cc-by'].includes(lic);
+    for (const l of leads.filter((x) => x.taxon).slice(0, ctx.cfg.enrichPhotos)) {
+      const own = l.sample && reusable(l.sample.photo_license);
+      try {
+        const res = await ctx.c.get('/observations', { taxon_id: l.taxon.id, photo_license: 'cc0,cc-by', ...RG, per_page: 3, order_by: 'votes', order: 'desc' });
+        l.photo_seeds = {
+          own_photo_reusable: own,
+          reusable_photos: res.total_results || 0,
+          examples: (res.results || []).flatMap((o) => (o.photos || []).filter((ph) => reusable(ph.license_code)).slice(0, 1)
+            .map((ph) => ({ observation: `https://www.inaturalist.org/observations/${o.id}`, photo_id: ph.id, url: (ph.url || '').replace('/square.', '/large.'), license: ph.license_code, attribution: ph.attribution, place: hiddenLocation(o) ? null : o.place_guess }))),
+        };
+      } catch (e) {
+        if (e.throttled) throw e;
+        if (e.budget) break;
+      }
+    }
+  }
+
+  const DETECTORS = {
+    surge, off_season: (ctx, p) => offSeason(ctx, p, false),
+    off_season_flowering: (ctx, p) => offSeason(ctx, p, true),
+    first_for_area: firstForArea, die_off: dieOff, oddity, rare_record: rareRecord,
+  };
+
+  async function run(options = {}, onLog = () => {}) {
+    const cfg = { ...DEFAULTS, ...options };
+    const th = { ...DEFAULTS.thresholds, ...(options.thresholds || {}) };
+    const profiles = { ...PROFILES, ...(options.profileOverrides || {}) };
+    const until = cfg.until || iso(Date.now());
+    const log = (m) => onLog(`${new Date().toISOString().slice(11, 19)} ${m}`);
+    const c = client(cfg, log);
+    const cutoff = new Date(until).getTime() - cfg.cooldownDays * DAY;
+    const recent = new Set((cfg.seen || []).filter((s) => new Date(s.date).getTime() >= cutoff).map((s) => s.key));
+    const excluded = new Set((cfg.exclude || []).map(Number));
+    const ctx = { c, cfg, th, until, log, skip: (id) => excluded.has(Number(id)) };
+    const leads = [];
+    const errors = [];
+    const ran = [];
+    outer: for (const pid of cfg.profiles) {
+      const p = { id: pid, ...profiles[pid] };
+      if (!profiles[pid]) { errors.push(`unknown profile ${pid}`); continue; }
+      const only = cfg.detectors ? p.detectors.filter((d) => cfg.detectors.includes(d)) : p.detectors;
+      for (const d of only) {
+        log(`${pid}: ${d}`);
+        try {
+          const found = await DETECTORS[d](ctx, p);
+          ran.push({ profile: pid, detector: d, leads: found.length, requests_after: c.used() });
+          leads.push(...found);
+        } catch (e) {
+          errors.push(`${pid}/${d}: ${e.message}`);
+          if (e.budget || e.throttled) break outer;
+        }
+      }
+    }
+    const byKey = new Map();
+    for (const l of leads) if (!byKey.has(l.key) || byKey.get(l.key).score < l.score) byKey.set(l.key, l);
+    const fresh = [...byKey.values()].filter((l) => !recent.has(l.key));
+    const skipped = byKey.size - fresh.length;
+    fresh.sort((a, b) => b.score - a.score);
+    const top = fresh.slice(0, cfg.maxLeads);
+    try { await enrichSounds(ctx, top); } catch (e) { errors.push(`sounds: ${e.message}`); }
+    try { await enrichPhotos(ctx, top); } catch (e) { errors.push(`photos: ${e.message}`); }
+    return {
+      version: VERSION, generated_at: new Date().toISOString(), until,
+      config: { profiles: cfg.profiles, days: cfg.days, dieOffDays: cfg.dieOffDays, oddityDays: cfg.oddityDays, priorYears: cfg.priorYears, thresholds: th, oddityTerms: cfg.oddityTerms },
+      requests_used: c.used(), ran, skipped_in_cooldown: skipped, errors, leads: top,
+    };
+  }
+
+  function toMarkdown(r) {
+    const L = [];
+    L.push(`# Field scout · ${r.until}`, '');
+    L.push(`Scout v${r.version}. ${r.leads.length} leads from ${r.ran.length} detector runs, ${r.requests_used} iNaturalist requests. ${r.skipped_in_cooldown} repeat leads skipped.`);
+    if (r.errors.length) L.push('', `Errors: ${r.errors.join('; ')}`);
+    L.push('', 'These are unverified leads. Each one needs the checks listed before it becomes a claim on screen or in a song.', '');
+    r.leads.forEach((l, i) => {
+      L.push(`## ${i + 1}. ${l.title}`, '');
+      L.push(`Detector: ${l.detector} · Area: ${l.area} · Score: ${l.score}`);
+      if (l.sample) L.push(`Example: [observation ${l.sample.id}](${l.sample.url}) · ${l.sample.observed_on || ''} · ${l.sample.place || ''} · ${l.sample.quality}${l.sample.obscured ? ' · obscured location' : ''}`);
+      const m = { ...l.metrics };
+      delete m.month_of_year;
+      L.push(`Metrics: ${Object.entries(m).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+      if (l.sample && l.sample.description) L.push(`Observer note: "${l.sample.description}"`);
+      if (l.caveats.length) L.push(`Caveats: ${l.caveats.join(' ')}`);
+      if (l.checks.length) L.push(`Checks: ${l.checks.join(' ')}`);
+      const links = Object.entries(l.links).map(([k, v]) => `[${k}](${v})`);
+      if (l.taxon && l.taxon.wiki) links.push(`[wikipedia](${l.taxon.wiki})`);
+      if (links.length) L.push(`Links: ${links.join(' · ')}`);
+      if (l.photo_seeds) {
+        const ex = l.photo_seeds.examples[0];
+        L.push(`Photo: ${l.photo_seeds.own_photo_reusable ? 'the example observation photo is reusable with credit' : 'the example photo is not reusable without permission'}; ${l.photo_seeds.reusable_photos} CC0/CC BY records of this taxon${ex ? ` · e.g. [photo ${ex.photo_id}](${ex.observation}) ${ex.attribution || ''}` : ''}`);
+      }
+      if (l.sound_seeds) {
+        const ex = l.sound_seeds.examples[0];
+        L.push(`Song seed: ${l.sound_seeds.reusable_recordings} CC0/CC BY recordings${ex ? ` · e.g. [sound ${ex.sound_id}](${ex.observation}) ${ex.license} ${ex.attribution || ''}` : ''}`);
+      }
+      L.push('');
+    });
+    return L.join('\n');
+  }
+
+  // ---------- browser and node entry points ----------
+
+  // In a page, start() runs the scout in a Web Worker when the loader left the
+  // source in globalThis.__inatScoutSource, because hidden pages throttle
+  // timers to about once a minute. Otherwise it runs on the page itself.
+  const state = { state: 'idle', log: [], result: null, error: null };
+  const InatScout = {
+    VERSION, PROFILES, DEFAULTS, run, toMarkdown,
+    start(options = {}) {
+      Object.assign(state, { state: 'running', log: [], result: null, error: null, started: Date.now(), mode: 'page' });
+      const src = globalThis.__inatScoutSource;
+      if (typeof window !== 'undefined' && typeof Worker === 'function' && typeof src === 'string') {
+        const boot = `${src}\nonmessage = (e) => InatScout.run(e.data, (m) => postMessage({ log: m }))`
+          + `.then((r) => postMessage({ done: r }), (err) => postMessage({ error: String(err) }));`;
+        const w = new Worker(URL.createObjectURL(new Blob([boot], { type: 'text/javascript' })));
+        w.onmessage = (e) => {
+          if (e.data.log) state.log.push(e.data.log);
+          if (e.data.done) { state.result = e.data.done; state.state = 'done'; w.terminate(); }
+          if (e.data.error) { state.error = e.data.error; state.state = 'failed'; w.terminate(); }
+        };
+        w.onerror = (e) => { state.error = e.message || 'worker error'; state.state = 'failed'; };
+        w.postMessage(options);
+        state.mode = 'worker';
+        return 'started in worker';
+      }
+      run(options, (m) => state.log.push(m))
+        .then((r) => { state.result = r; state.state = 'done'; })
+        .catch((e) => { state.error = String(e); state.state = 'failed'; });
+      return 'started';
+    },
+    status() {
+      return { state: state.state, mode: state.mode, seconds: state.started ? Math.round((Date.now() - state.started) / 1000) : 0, last: state.log.slice(-3), error: state.error, leads: state.result ? state.result.leads.length : null };
+    },
+    result: () => state.result,
+    markdown: () => (state.result ? toMarkdown(state.result) : null),
+  };
+  globalThis.InatScout = InatScout;
+
+  async function main() {
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const args = process.argv.slice(2);
+    const opt = {};
+    for (let i = 0; i < args.length; i += 1) {
+      const k = args[i].replace(/^--/, '');
+      const v = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 'true';
+      opt[k] = v;
+    }
+    if (opt.help) {
+      console.log('Usage: node inat-scout.mjs [--profiles pnw,oregon,world] [--detectors a,b] [--until YYYY-MM-DD] [--days 8] [--budget 450] [--config FILE] [--out DIR] [--ledger FILE] [--exclude id,id]');
+      return;
+    }
+    let options = {};
+    if (opt.config) options = JSON.parse(await fs.readFile(opt.config, 'utf8'));
+    if (opt.profiles) options.profiles = opt.profiles.split(',');
+    if (opt.detectors) options.detectors = opt.detectors.split(',');
+    if (opt.until) options.until = opt.until;
+    for (const k of ['days', 'budget', 'dieOffDays', 'oddityDays', 'priorYears', 'maxLeads']) if (opt[k]) options[k] = Number(opt[k]);
+    if (opt.exclude) options.exclude = opt.exclude.split(',').map(Number);
+    if (opt.ledger) {
+      try {
+        options.seen = (await fs.readFile(opt.ledger, 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+      } catch { options.seen = []; }
+    }
+    const r = await run(options, (m) => process.stderr.write(`${m}\n`));
+    if (opt.out) {
+      await fs.mkdir(opt.out, { recursive: true });
+      await fs.writeFile(path.join(opt.out, 'leads.json'), `${JSON.stringify(r, null, 2)}\n`);
+      await fs.writeFile(path.join(opt.out, 'LEADS.md'), toMarkdown(r));
+      if (opt.ledger) {
+        const lines = r.leads.map((l) => JSON.stringify({ key: l.key, date: r.until, score: l.score, title: l.title, status: 'new' }));
+        if (lines.length) await fs.appendFile(opt.ledger, `${lines.join('\n')}\n`);
+      }
+      process.stderr.write(`wrote ${opt.out}\n`);
+    } else {
+      process.stdout.write(`${JSON.stringify(r, null, 2)}\n`);
+    }
+  }
+
+  if (!isBrowser && typeof process !== 'undefined' && process.argv && /inat-scout\.mjs$/.test(process.argv[1] || '')) {
+    main().catch((e) => { process.stderr.write(`${e.stack || e}\n`); process.exit(1); });
+  }
+})();
