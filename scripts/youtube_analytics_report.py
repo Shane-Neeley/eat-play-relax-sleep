@@ -90,6 +90,12 @@ def retention_query_parameters(
     return payload
 
 
+def daily_row_bounds(report: dict[str, Any]) -> dict[str, str | None]:
+    """Return dates actually present in the channel's daily summary rows."""
+    dates = [row[0] for row in report.get("rows", [])]
+    return {"first": min(dates, default=None), "last": max(dates, default=None)}
+
+
 def _load_credentials(token_path: Path):
     """Load an existing token, refusing to silently re-authorize it."""
     try:
@@ -126,7 +132,7 @@ def run_report(
     *,
     retention_videos: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Fetch summary, per-video rows, and optional single-video retention rows."""
+    """Fetch summary, daily, per-video, and optional single-video retention rows."""
     try:
         from googleapiclient.discovery import build
         from googleapiclient.errors import HttpError
@@ -136,6 +142,7 @@ def run_report(
     credentials = _load_credentials(token_path)
     service = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
     summary_query = query_parameters(start_date, end_date, SUMMARY_METRICS)
+    daily_query = query_parameters(start_date, end_date, SUMMARY_METRICS, dimensions="day")
     video_query = query_parameters(
         start_date,
         end_date,
@@ -146,6 +153,7 @@ def run_report(
     )
     try:
         summary = service.reports().query(**summary_query).execute()
+        daily = service.reports().query(**daily_query).execute()
         videos = service.reports().query(**video_query).execute()
         retention = {
             video_id: service.reports()
@@ -162,6 +170,8 @@ def run_report(
         "start_date": start_date,
         "end_date": end_date,
         "summary": summary,
+        "daily": daily,
+        "daily_row_bounds": daily_row_bounds(daily),
         "videos": videos,
         "retention": retention,
     }

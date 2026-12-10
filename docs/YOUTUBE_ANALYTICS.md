@@ -41,6 +41,13 @@ minutes watched, and subscribers gained) plus up to 50 per-video rows with
 average duration and percentage viewed. Record the date window and exact
 output in a private growth note before drawing a conclusion.
 
+The JSON keeps the requested `start_date` and `end_date`. The `daily` table
+contains the channel summary metrics by day. `daily_row_bounds.first` and
+`.last` identify the earliest and latest returned dates, or `null` when
+there are no daily rows. Quote the latest observed date alongside the requested
+window. Dates can be absent inside the range, and per-video and retention
+queries have their own availability. [YouTube Analytics date semantics](https://developers.google.com/youtube/analytics/reference/reports/query#endDate)
+
 ## Decision rule
 
 - For Shorts, pair views with engaged views, stayed-to-watch/swiped-away,

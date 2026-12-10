@@ -13,6 +13,18 @@ SPEC.loader.exec_module(REPORT)
 
 
 class YouTubeAnalyticsReportTests(unittest.TestCase):
+    def test_daily_dates_come_from_returned_rows_even_with_gaps(self):
+        report = {"rows": [["2026-08-26", 12], ["2026-08-22", 9]]}
+        self.assertEqual(
+            REPORT.daily_row_bounds(report),
+            {"first": "2026-08-22", "last": "2026-08-26"},
+        )
+
+    def test_empty_daily_report_has_no_observed_dates(self):
+        for report in ({}, {"rows": []}):
+            with self.subTest(report=report):
+                self.assertEqual(REPORT.daily_row_bounds(report), {"first": None, "last": None})
+
     def test_summary_query_is_channel_owner_readback(self):
         query = REPORT.query_parameters(
             "2026-08-01",
