@@ -28,6 +28,8 @@ For a mechanism, put “Animation” on the reconstruction and cite the study or
 
 Let the evidence set the size of the story. Seven reports can be a good puzzle about how many animals people saw. A claim about a seasonal shift needs comparable search effort and dates. Sometimes the strongest ending is the one thing a viewer could photograph or listen for next time.
 
+In *Somebody Else’s Green*, the opening question gives the viewer time to pick a stalk in James H. Thomas’s photograph. On “Follow it back,” a dashed line traces the stalk to where it enters the moss. When the singer answers “Somebody else’s green,” the screen names the licorice fern. The 16-second edit closes on the full song’s final guitar chord. [Watch the cut](https://x.com/fortrockmedia/status/2131058918390718730) · [Thomas’s photograph](https://www.inaturalist.org/photos/250271178)
+
 ## Make the X post stand on its own
 
 - **For discovery**, start with a standalone native upload. Put the subject in motion or show the contrast in frame one. Write the sentence a person would say on seeing it. Give the clip readable on-screen words for the muted timeline and accurate timed captions for listeners. Native video can autoplay according to the viewer’s settings. [X video playback](https://help.x.com/en/using-x/x-videos) · [Caption files](https://help.x.com/en/using-x/upload-caption-srt-file)
