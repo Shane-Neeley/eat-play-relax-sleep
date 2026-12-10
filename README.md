@@ -5,30 +5,30 @@ system for musicians and agents. It connects prompts, code, recordings,
 experiments, listening, visuals, and release preparation while keeping the
 source and decisions inspectable.
 
-[CashForClankers on YouTube](https://www.youtube.com/@cashforclankers) is the
-public video journal for the project. You can also visit
-[Shaneneeley.com](https://www.shaneneeley.com/) or explore the public
-[GitHub repository](https://github.com/Shane-Neeley/eat-play-relax-sleep).
+## Watch a field observation become a song
 
-## The idea in one minute
+Where would you aim a raindrop to launch one of those tiny “eggs”? *Hit the
+Rim* gives you 17 seconds to follow a spore packet from a fungus cup to a
+nearby stem. The chorus starts on the first frame. [Watch the cut on X](https://x.com/fortrockmedia/status/2130902742537494760) · [Hear the full song on YouTube](https://www.youtube.com/watch?v=i0QCl9w_OFM)
 
-EPRS lets an agent produce music across different creative tools. A prompt
-becomes contrasting sketches, an authored arrangement, a reviewed master and
-video, and an authorized release. Daily and on-demand runs share a small
-production coordinator while native sessions and deeper tools stay available.
+![Three frames from Hit the Rim. A photograph shows spore packets in the cup. A slowed animation shows a cord packed beneath a flying packet, then unspooled after the sticky tip catches.](docs/screenshots/hit-the-rim.jpg)
 
-Start with [the producer workflow](docs/PRODUCER.md): `eprs produce brief`
-suggests exploratory routes, `produce start` prevents competing runs, and
-`produce advance` preserves stage evidence. Favorites provide occasional
-context without defining the next song's style.
+A December field report inspired the song. Christian Grenier’s CC0 photograph
+shows the fungus. A high-speed study supplies the sequence for the animation.
+The first audiovisual model review flagged the cord as easy to miss. The
+middle frame shows the magnified view added for phone screens. [Field report](https://www.inaturalist.org/observations/418957797) · [Photograph and rights](https://commons.wikimedia.org/wiki/File:Cyathus_striatus_64981207.jpg) · [High-speed study](https://pubmed.ncbi.nlm.nih.gov/24119409/) · [Editing guide](docs/VIDEO_DISTRIBUTION.md)
 
-The system is designed to make it possible to ask:
+**Try an editable example.** From the checkout with Python 3.11 or newer,
+export the 15-beat dragonfly storyboard. The HTML runs locally. Open the
+file with `#preview` at the end of its address to step through the beats and
+inspect the source behind each shot.
 
-- What did the agent actually change?
-- Which source, seed, settings, and tool produced this result?
-- Which methods were used, rejected, or never evidenced—and why?
-- What remains for a human to hear, play, decide, or approve?
-- Can another person or agent continue without guessing?
+```sh
+./scripts/eprs explainer export-html examples/dragonfly/pond.json --output build/storyboard/index.html
+```
+
+For a music session, the producer can start two sketches, claim a shared run
+and record which take made the master. [Producer workflow](docs/PRODUCER.md) · [CashForClankers video journal](https://www.youtube.com/@cashforclankers) · [Shane’s site](https://www.shaneneeley.com/)
 
 ## Make it yours
 
