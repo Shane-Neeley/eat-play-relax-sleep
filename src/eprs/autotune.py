@@ -321,33 +321,49 @@ def render_autotune(
         69 + 12 * math.log2(float(f0) / 440) if f0 > 0 else None
         for f0 in source_f0
     ]
-    pitch_classes = allowed_pitch_classes(settings.key, settings.scale)
-    targets = target_midi_track(
-        midi_values, pitch_classes,
-        frame_period_ms=settings.frame_period_ms,
-        switch_hysteresis_cents=settings.switch_hysteresis_cents,
-        minimum_note_ms=settings.minimum_note_ms,
-    )
-    if melody is not None:
-        targets = authored_targets(midi_values, temporal_positions, melody, len(audio) / sample_rate)
-    corrected = corrected_midi_track(
-        midi_values, targets,
-        correction_strength=settings.correction_strength,
-        retune_ms=settings.retune_ms,
-        frame_period_ms=settings.frame_period_ms,
-    )
-    if melody is not None:
+    scored_frames = np.ones(len(midi_values), dtype=bool)
+    score_mix = None
+    if melody is None:
+        targets = target_midi_track(
+            midi_values, allowed_pitch_classes(settings.key, settings.scale),
+            frame_period_ms=settings.frame_period_ms,
+            switch_hysteresis_cents=settings.switch_hysteresis_cents,
+            minimum_note_ms=settings.minimum_note_ms,
+        )
+        corrected = corrected_midi_track(
+            midi_values, targets, correction_strength=settings.correction_strength,
+            retune_ms=settings.retune_ms, frame_period_ms=settings.frame_period_ms,
+        )
+    else:
+        duration = len(audio) / sample_rate
+        targets = authored_targets(midi_values, temporal_positions, melody, duration)
         # Restart retune state per authored note, so it cannot drag a pitch
         # correction through an intentionally unscored gap.
         corrected = list(midi_values)
-        for event in melody:
+        scored_frames.fill(False)
+        score_mix = np.zeros(len(audio))
+        fade = max(1, round(sample_rate * settings.frame_period_ms / 1000))
+        for i, event in enumerate(melody):
             start = bisect_left(temporal_positions, event["start_seconds"])
             end = bisect_left(temporal_positions, event["end_seconds"])
+            scored_frames[start:end] = True
             corrected[start:end] = corrected_midi_track(
                 midi_values[start:end], targets[start:end],
                 correction_strength=settings.correction_strength,
                 retune_ms=settings.retune_ms, frame_period_ms=settings.frame_period_ms,
             )
+            # Crossfade inside scored passages. Contiguous notes share the
+            # wet signal; rests and untuned spoken lines retain their source.
+            left = math.ceil(event["start_seconds"] * sample_rate)
+            right = math.ceil(event["end_seconds"] * sample_rate)
+            window = score_mix[left:right]
+            window.fill(1)
+            ramp = np.arange(min(fade, len(window))) / fade
+            if event["start_seconds"] > (melody[i - 1]["end_seconds"] if i else 0):
+                window[:len(ramp)] *= ramp
+            following = melody[i + 1]["start_seconds"] if i + 1 < len(melody) else duration
+            if event["end_seconds"] < following and len(ramp):
+                window[-len(ramp):] *= ramp[::-1]
     tuned_f0 = np.array([
         440 * (2 ** ((midi - 69) / 12)) if midi is not None else 0.0
         for midi in corrected
@@ -372,7 +388,10 @@ def render_autotune(
     voiced_weight = np.interp(
         np.arange(len(audio)) / sample_rate, temporal_positions,
         (source_f0 > 0).astype(np.float64),
-    )[:, None]
+    )
+    if score_mix is not None:
+        voiced_weight *= score_mix
+    voiced_weight = voiced_weight[:, None]
     wet_audio = voiced_weight * wet_audio + (1 - voiced_weight) * audio
     mixed = ((1 - settings.wet) * audio + settings.wet * wet_audio)
     mixed *= 10 ** (settings.output_gain_db / 20)
@@ -389,8 +408,8 @@ def render_autotune(
     sf.write(destination_path, mixed, sample_rate, subtype="PCM_24")
     voiced_pairs = [
         (source_midi, corrected_midi, target)
-        for source_midi, corrected_midi, target in zip(midi_values, corrected, targets)
-        if source_midi is not None and corrected_midi is not None and target is not None
+        for source_midi, corrected_midi, target, scored in zip(midi_values, corrected, targets, scored_frames)
+        if scored and source_midi is not None and corrected_midi is not None and target is not None
     ]
     corrections = [abs(after - before) * 100 for before, after, _ in voiced_pairs]
     target_notes = sorted({int(round(target)) for _, _, target in voiced_pairs})
@@ -407,8 +426,9 @@ def render_autotune(
             "pitch_analysis_channel": analysis_channel,
             "duration_seconds": len(audio) / sample_rate,
             "total_pitch_frames": len(source_f0),
-            "voiced_pitch_frames": len(voiced_pairs),
-            "voiced_ratio": len(voiced_pairs) / max(1, len(source_f0)),
+            "voiced_pitch_frames": int(np.count_nonzero(source_f0)),
+            "voiced_ratio": float(np.count_nonzero(source_f0)) / max(1, len(source_f0)),
+            "targeted_voiced_frames": len(voiced_pairs),
             "mean_absolute_correction_cents": sum(corrections) / max(1, len(corrections)),
             "maximum_correction_cents": max(corrections, default=0),
             "target_midi_notes": target_notes,
