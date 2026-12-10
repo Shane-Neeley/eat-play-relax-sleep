@@ -7,7 +7,7 @@
 - Export a science explainer plan as a self-contained, editable HTML storyboard with frame-aligned beats and per-beat evidence links. Preview it without installing a renderer; its timed clips can serve as starting material for an optional HyperFrames render.
 - See the [animation stack](docs/ANIMATION_STACK.md) for where each tool fits. Remotion, Three.js, and FFmpeg stay on the existing path; research tools and footage restoration are not default dependencies.
 
-- [Cut a song for X and YouTube Shorts](docs/VIDEO_DISTRIBUTION.md), link the Short to the full film and see whether viewers come back.
+- [Cut a song for X and YouTube Shorts](docs/VIDEO_DISTRIBUTION.md), show the field record or experiment as the clue appears, and use a viewer’s question to choose the next episode.
 
 - [Make a vertical science explainer](docs/EXPLAINERS.md) with a source for each scene and optional narration. Check the timing before you render.
 

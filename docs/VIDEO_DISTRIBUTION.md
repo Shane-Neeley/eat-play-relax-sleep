@@ -12,6 +12,22 @@ Give viewers something to listen or look for, then let the song deliver it. The 
 
 Choose two possible openings on the edit timeline. Play each once at phone size with sound off, then listen to the full phrase in context. Which makes sense before the caption explains it? Which ends on a musical landing? Start with one public lead. Try 12–25 seconds when the phrase fits, and give a longer reveal the time it needs. Keep source timecodes for the alternatives.
 
+## Put the evidence in the picture
+
+Give the viewer a few beats to make a guess. Then show the detail that changes the answer. Put a readable source beside the clue each time the evidence changes. Keep credits clear of the subject, subtitles and player controls. Play the exported clip once at phone size. Can a viewer see the mark, read who recorded it and hear the musical answer in that pass? Give the shot another beat if it asks them to do too much.
+
+Consider a cut of the [bigscale goatfish Short](https://www.youtube.com/shorts/dmrV2JOPumU). Each of these three shots answers a different question.
+
+| The viewer’s question | Picture and source on screen | What the narrator can say |
+| --- | --- | --- |
+| What am I looking at? | Hold the whole fish, then trace the dark blotch under its first dorsal fin. Label the image “Species photo · Alberto Alcalá · iNat 125513206 · CC BY.” | “Find the first fin on its back. See the ink spot just below it?” The [photo](https://www.inaturalist.org/observations/125513206) shows the mark and the [Smithsonian identification guide](https://biogeodb.stri.si.edu/sftep/en/thefishes/species/1541) describes it. |
+| What happened this time? | Show a separate card, “California bait-barge report · iNat 419034769.” The species portrait can leave the frame here. | “Somebody found one on a bait barge. Where did it get aboard?” Leave the travel question open. [Field report](https://www.inaturalist.org/observations/419034769) |
+| How far back can we check? | Set “San Onofre · 1979” beside the museum catalogue number “LACM Fish 31847.001.” Let the date land with the music. | “The museum kept one from San Onofre in 1979.” A preserved specimen gives that line a date and a place. [Specimen record](https://www.gbif.org/occurrence/1054630383) |
+
+For a mechanism, put “Animation” on the reconstruction and cite the study or demonstrated experiment where the motion begins. A field photograph can establish the sighting while a measured experiment explains how something works. A separate species recording gets its own credit when the call enters. Expand the short identifiers into stable links in the accompanying credits, with each creator, license and any cropping or annotation. Keep exact locations of sensitive observations private. [Explainer scene plans](EXPLAINERS.md) · [Field scout](WILDLIFE_SCOUT.md)
+
+Let the evidence set the size of the story. Seven reports can be a good puzzle about how many animals people saw. A claim about a seasonal shift needs comparable search effort and dates. Sometimes the strongest ending is the one thing a viewer could photograph or listen for next time.
+
 ## Make the X post stand on its own
 
 - **For discovery**, start with a standalone native upload. Put the subject in motion or show the contrast in frame one. Write the sentence a person would say on seeing it. Give the clip readable on-screen words for the muted timeline and accurate timed captions for listeners. Native video can autoplay according to the viewer’s settings. [X video playback](https://help.x.com/en/using-x/x-videos) · [Caption files](https://help.x.com/en/using-x/upload-caption-srt-file)
@@ -31,6 +47,8 @@ After an authorized upload, use YouTube Studio’s **Content → Short → Relat
 1. On the first eligible song, record the opening, duration, format, intended viewer and one action worth earning. Preserve an alternate opening locally. A timely source reply gets its own comparison group.
 2. On another song for the same audience, repeat the format and change one editorial choice, such as moving the sung reveal to the first two seconds. Keep the length and measurement window close. Different songs and organic audiences make this a directional comparison.
 3. Use the third release to repeat the more promising choice on a fresh subject. If an opening consistently holds attention and earns follows, make a sibling episode. If the evidence is thin, retain both candidates and collect another comparable observation before expanding production.
+
+Carry one question from the last episode into the next edit. If someone asks where the spore packet goes, look for a study or recording that actually shows the landing. If the evidence ends at launch, finish there and choose another question. A strong follow-up will also make sense to someone who missed the first song. Keep the series recognizable through the way the viewer gets to play, even when the animal, music and first frame change.
 
 | Question | Evidence to use | Next edit |
 | --- | --- | --- |
