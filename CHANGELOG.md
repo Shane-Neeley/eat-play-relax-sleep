@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Check wildlife leads against the same week in prior years](docs/WILDLIFE_INSIGHTS.md). The radar retrieves missing counts from truncated species lists and flags weeks with no regional reporting effort.
+- EPRS preserves unscored voice passages when applying an authored tuning score and reports the notes and voiced frames it actually targeted.
+
 - Round-trip external science-film renders through the EPRS frame clock. Preserve every compressed picture packet, replace guide audio with approved narration, and optionally reject unintended black renders. Verified HyperFrames, Three Atlas, and anidoodle on three dragonfly studies.
 
 - Export a science explainer plan as a self-contained, editable HTML storyboard with frame-aligned beats and per-beat evidence links. Preview it without installing a renderer; its timed clips can serve as starting material for an optional HyperFrames render.

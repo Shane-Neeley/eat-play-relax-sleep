@@ -11,6 +11,28 @@ AVAILABLE = all(importlib.util.find_spec(name) for name in ('numpy', 'soundfile'
 
 @unittest.skipUnless(AVAILABLE, 'optional WORLD environment unavailable')
 class AutotuneRenderTests(unittest.TestCase):
+    def test_score_targets_exclude_unscored_voiced_audio(self):
+        import numpy as np
+        import soundfile as sf
+        with tempfile.TemporaryDirectory() as folder:
+            source, output = Path(folder) / 'raw.wav', Path(folder) / 'tuned.wav'
+            rate = 24000
+            t = np.arange(rate) / rate
+            sf.write(source, .15 * np.sin(2 * np.pi * 220 * t), rate, subtype='PCM_24')
+            melody = [{'start_seconds': .15001, 'end_seconds': .45, 'midi': 59},
+                      {'start_seconds': .65, 'end_seconds': .85001, 'midi': 60}]
+            _, _, metadata = render_autotune(source, output, settings_for(
+                'hard-step', key='C', scale='chromatic', overrides={'output_gain_db': 0}),
+                melody=melody, intent='Retain the three unscored voiced passages')
+            dry, _ = sf.read(source)
+            wet, _ = sf.read(output)
+            scored = ((t >= .15001) & (t < .45)) | ((t >= .65) & (t < .85001))
+            np.testing.assert_array_equal(dry[~scored], wet[~scored])
+            self.assertGreater(np.max(abs(dry[scored] - wet[scored])), .05)
+            analysis = metadata['analysis']
+            self.assertEqual(analysis['target_midi_notes'], [59, 60])
+            self.assertLess(analysis['targeted_voiced_frames'], analysis['voiced_pitch_frames'])
+
     def test_inverted_stereo_remains_voiced_and_source_is_immutable(self):
         import numpy as np
         import soundfile as sf
