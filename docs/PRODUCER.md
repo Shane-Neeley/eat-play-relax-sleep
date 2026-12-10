@@ -196,6 +196,13 @@ confuse views, engaged views, impressions or click-through rate, or treat a
 format change as a controlled title test. Let evidence inform experiments
 without dictating every creative choice.
 
+When a run includes review for native X video, cut from a finished release.
+Use the [video distribution playbook](VIDEO_DISTRIBUTION.md) to put the clue
+and its source on screen and compare the result with earlier posts on that
+account. Take the next available reading in the existing review window and
+record the post's actual age. The operator's account-specific instructions
+govern which reviewed clips may go out.
+
 ## Regional discovery and workbench briefs
 
 Before daily seed selection, use `docs/WILDLIFE_SCOUT.md` to refresh a bounded

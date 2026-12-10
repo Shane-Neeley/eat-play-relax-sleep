@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- [Cut a song for X and YouTube Shorts](docs/VIDEO_DISTRIBUTION.md), link the Short to the full film and see whether viewers come back.
+- [Cut a song for X and YouTube Shorts](docs/VIDEO_DISTRIBUTION.md), show the field record or experiment as the clue appears, and use a viewer’s question to choose the next episode.
 
 - [Make a vertical science explainer](docs/EXPLAINERS.md) with a source for each scene and optional narration. Check the timing before you render.
 
