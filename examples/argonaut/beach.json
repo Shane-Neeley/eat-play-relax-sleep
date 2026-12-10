@@ -1,0 +1,102 @@
+{
+  "title": "Who Made the Curl?",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "sources": [
+    {
+      "id": "beach",
+      "url": "https://www.inaturalist.org/observations/418978860"
+    },
+    {
+      "id": "female",
+      "url": "https://www.inaturalist.org/observations/261921453"
+    },
+    {
+      "id": "plate",
+      "url": "https://commons.wikimedia.org/wiki/File:Argonauta_argo.jpg"
+    },
+    {
+      "id": "anatomy",
+      "url": "https://www.fao.org/4/i3489e/i3489e.pdf"
+    },
+    {
+      "id": "drift",
+      "url": "https://lostcoastoutpost.com/2026/nov/30/photos-the-storm-surge-has-washed-some-super-inter/"
+    }
+  ],
+  "beats": [
+    {
+      "scene": "beach",
+      "source": "beach",
+      "caption": "Who made this curl?",
+      "seconds": 4.433333333333334
+    },
+    {
+      "scene": "edge",
+      "source": "beach",
+      "caption": "Look along the rim.",
+      "seconds": 4.466666666666667
+    },
+    {
+      "scene": "guess",
+      "source": "beach",
+      "caption": "What made it?",
+      "seconds": 4.666666666666667
+    },
+    {
+      "scene": "reveal",
+      "source": "female",
+      "caption": "A female octopus.",
+      "seconds": 4.3
+    },
+    {
+      "scene": "arms",
+      "source": "plate",
+      "caption": "Two arm tips build the case.",
+      "seconds": 4.6
+    },
+    {
+      "scene": "ocean",
+      "source": "female",
+      "caption": "The greater argonaut.",
+      "seconds": 4.333333333333333
+    },
+    {
+      "scene": "pair",
+      "source": "female",
+      "caption": "Match the curl.",
+      "seconds": 4.466666666666667
+    },
+    {
+      "scene": "drift",
+      "source": "drift",
+      "caption": "An empty case can drift.",
+      "seconds": 6.533333333333333
+    },
+    {
+      "scene": "eggs",
+      "source": "anatomy",
+      "caption": "Egg strings hang inside.",
+      "seconds": 4.633333333333334
+    },
+    {
+      "scene": "return",
+      "source": "beach",
+      "caption": "Remember the curl?",
+      "seconds": 2.2333333333333334
+    },
+    {
+      "scene": "answer",
+      "source": "female",
+      "caption": "She made it.",
+      "seconds": 2.1666666666666665
+    },
+    {
+      "scene": "finish",
+      "source": "beach",
+      "caption": "An egg case.",
+      "seconds": 2.066666666666667
+    }
+  ]
+}
