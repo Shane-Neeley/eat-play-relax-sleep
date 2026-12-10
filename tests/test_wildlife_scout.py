@@ -44,6 +44,15 @@ class WildlifeScoutTests(unittest.TestCase):
         self.assertEqual(result[0]['taxon_id'], 99)
         self.assertEqual(result[0]['media'][0]['reuse'], 'reference-only')
 
+    def test_photos_require_credit_at_the_asset_level(self):
+        obs = observation()
+        obs['photos'] = [
+            {'id': i, 'url': 'https://example.org/p.jpg', 'license_code': 'cc-by', 'attribution': credit}
+            for i, credit in enumerate((' ', 'Photo licensed CC-BY', 'Photo by Ann'), 1)
+        ]
+        images = [m for m in rank_observations([obs])[0]['media'] if m['kind'] == 'image']
+        self.assertEqual([m['reuse'] for m in images], ['reference-only', 'reference-only', 'candidate-subject-to-review'])
+
     def test_api_failure_is_not_zero_results(self):
         with patch('eprs.wildlife_scout._sound_request', return_value=b'{"error":"oops"}'):
             with self.assertRaises(ValueError):

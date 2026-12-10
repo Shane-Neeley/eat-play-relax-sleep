@@ -156,7 +156,7 @@
     let lng = null;
     if (!obscured && o.geojson && Array.isArray(o.geojson.coordinates)) [lng, lat] = o.geojson.coordinates;
     else if (!obscured && typeof o.location === 'string') [lat, lng] = o.location.split(',').map(Number);
-    const photo = o.photos && o.photos[0];
+    const photo = (o.photos || []).find((ph) => !ph.hidden && ph.url);
     return {
       id: o.id, url: `https://www.inaturalist.org/observations/${o.id}`,
       observed_on: o.observed_on || (o.time_observed_at || '').slice(0, 10) || null,
@@ -164,6 +164,7 @@
       user: o.user ? o.user.login : null, faves: o.faves_count || 0,
       photo: photo && photo.url ? photo.url.replace('/square.', '/medium.') : null,
       photo_license: photo ? photo.license_code || 'all rights reserved' : null,
+      photo_attribution: photo?.attribution || null,
       sounds: (o.sounds || []).length,
       description: !obscured && o.description ? o.description.replace(/\s+/g, ' ').slice(0, 240) : null,
     };
@@ -550,16 +551,22 @@
 
   // Videos should show the real organism. Prefer the lead's own photo when its
   // license allows reuse; otherwise find CC0/CC BY photos of the same taxon.
+  function reusablePhoto(license, attribution) {
+    if (license === 'cc0') return true;
+    const credit = typeof attribution === 'string' ? attribution.trim() : '';
+    const licenseOnly = /^(?:(?:\(c\)|©)\s*)?,?\s*(?:some rights reserved\s*)?(?:photo licensed\s+)?\(?cc[- ]by\)?$/i;
+    return license === 'cc-by' && Boolean(credit) && !licenseOnly.test(credit);
+  }
+
   async function enrichPhotos(ctx, leads) {
-    const reusable = (lic) => ['cc0', 'cc-by'].includes(lic);
     for (const l of leads.filter((x) => x.taxon).slice(0, ctx.cfg.enrichPhotos)) {
-      const own = l.sample && reusable(l.sample.photo_license);
+      const own = Boolean(l.sample?.photo && reusablePhoto(l.sample.photo_license, l.sample.photo_attribution));
       try {
         const res = await ctx.c.get('/observations', { taxon_id: l.taxon.id, photo_license: 'cc0,cc-by', ...RG, per_page: 3, order_by: 'votes', order: 'desc' });
         l.photo_seeds = {
           own_photo_reusable: own,
           reusable_photos: res.total_results || 0,
-          examples: (res.results || []).flatMap((o) => (o.photos || []).filter((ph) => reusable(ph.license_code)).slice(0, 1)
+          examples: (res.results || []).flatMap((o) => (o.photos || []).filter((ph) => !ph.hidden && ph.url && reusablePhoto(ph.license_code, ph.attribution)).slice(0, 1)
             .map((ph) => ({ observation: `https://www.inaturalist.org/observations/${o.id}`, photo_id: ph.id, url: (ph.url || '').replace('/square.', '/large.'), license: ph.license_code, attribution: ph.attribution, place: hiddenLocation(o) ? null : o.place_guess }))),
         };
       } catch (e) {
@@ -640,8 +647,9 @@
       if (l.taxon && l.taxon.wiki) links.push(`[wikipedia](${l.taxon.wiki})`);
       if (links.length) L.push(`Links: ${links.join(' · ')}`);
       if (l.photo_seeds) {
-        const ex = l.photo_seeds.examples[0];
-        L.push(`Photo: ${l.photo_seeds.own_photo_reusable ? 'the example observation photo is reusable with credit' : 'the example photo is not reusable without permission'}; ${l.photo_seeds.reusable_photos} CC0/CC BY records of this taxon${ex ? ` · e.g. [photo ${ex.photo_id}](${ex.observation}) ${ex.attribution || ''}` : ''}`);
+        const ex = l.photo_seeds.examples.find((ph) => reusablePhoto(ph.license, ph.attribution));
+        const own = l.sample?.photo && reusablePhoto(l.sample.photo_license, l.sample.photo_attribution);
+        L.push(`Photo: ${own ? 'example photo has compatible license and credit information' : 'example photo needs a rights check'} · ${l.photo_seeds.reusable_photos} observations matched the CC0/CC BY filter${ex ? ` · e.g. [photo ${ex.photo_id}](${ex.observation}) ${ex.attribution || ''}` : ''}`);
       }
       if (l.sound_seeds) {
         const ex = l.sound_seeds.examples[0];

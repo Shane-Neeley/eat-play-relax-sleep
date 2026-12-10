@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The README pairs the released *Hit the Rim* film with its photo, study and a runnable dragonfly storyboard. The launcher now finds the checkout’s Python environment after setup.
+- The wildlife radar preserves iNaturalist annotation IDs, reports leaf condition and counts only identifiable observers. Photo review checks for a usable credit on CC BY assets, including previously saved files.
+- The YouTube Analytics report includes the first and last daily rows available for a requested period, so producers can see which releases still await audience data.
+
 - [Check wildlife leads against the same week in prior years](docs/WILDLIFE_INSIGHTS.md). The radar retrieves missing counts from truncated species lists and flags weeks with no regional reporting effort.
 - EPRS preserves unscored voice passages when applying an authored tuning score and reports the notes and voiced frames it actually targeted.
 

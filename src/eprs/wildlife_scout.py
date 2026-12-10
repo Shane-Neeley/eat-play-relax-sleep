@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlparse
 
 from .inaturalist_audio import _sound_request, INATURALIST_API
+from .inaturalist_photo import has_photo_credit
 from .system import utc_now
 
 
@@ -51,7 +52,8 @@ def rank_observations(records: list[dict], *, limit: int = 12,
                     continue
                 license_code = (item.get('license_code') or '').lower()
                 attribution = item.get('attribution')
-                reusable = license_code == 'cc0' or (license_code == 'cc-by' and bool(attribution))
+                credit_present = has_photo_credit(attribution) if kind == 'image' else bool((attribution or '').strip())
+                reusable = license_code == 'cc0' or (license_code == 'cc-by' and credit_present)
                 media.append({'kind': kind, 'id': item.get('id'), 'url': url,
                               'license_code': license_code or None, 'attribution': attribution,
                               'reuse': 'candidate-subject-to-review' if reusable else 'reference-only'})

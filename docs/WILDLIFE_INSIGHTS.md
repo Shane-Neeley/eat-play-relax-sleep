@@ -14,7 +14,8 @@ distinct statistical and biological lenses:
 2. **Observer-independence audit**: counts distinct accounts and observer-days
    for every top candidate, flagging `single-observer-cluster` bursts (such as
    one macro photographer logging ten tiny invertebrates in one afternoon) and
-   extracting controlled-term annotations (life stage, flowering, alive/dead).
+   summarizing community annotations for the sampled organisms. A track, scat
+   or bone can explain why a species has reports outside its usual season.
 3. **Regional phenology & seasonality shift** (`/v1/observations/histogram`):
    measures the historical monthly distribution of each species in that region
    to catch out-of-season arrivals (`current_month_share <= 3%` and `>= 2`
@@ -54,6 +55,19 @@ uv run python scripts/wildlife_insights.py \
 
 - Each network read uses the radar’s request interval (`MIN_REQUEST_INTERVAL_SECONDS`)
   with a descriptive `User-Agent`, never overwriting prior dated reports.
+- Only known user IDs or logins contribute accounts and observer-days. Check
+  `unknown_observer_records` for the rest of the sample. Earlier v1/v2
+  reports could count an unidentified report as a separate account. A fresh
+  scan replaces its older score in the backlog.
+- The JSON observer audit preserves annotation counts by iNaturalist
+  `attribute_id:value_id`. The Markdown brief labels them for the most recent
+  sample of up to 30 records. A record contributes at most once per pair.
+  Annotations with negative vote scores are excluded from these sample counts.
+  Leaves describe the focal plant. A host tree's foliage and a fern
+  growing on its trunk require separate evidence. [iNaturalist controlled terms](https://api.inaturalist.org/v1/controlled_terms?locale=en)
+- In archived summaries without `annotation_counts`, the old labels “Track,”
+  “Scat” and “Feather” represented Scat (22:25), Track (22:26) and Bone
+  (22:27), respectively. Check the original records before using those labels.
 - Reports identify the public search region. The observer audit withholds
   place labels for sensitive records and leaves out individual coordinates.
 - A zero in matched prior-year windows applies only to that exact query and

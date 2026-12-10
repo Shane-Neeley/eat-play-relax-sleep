@@ -10,7 +10,7 @@ const TAXA = [taxon(11, 'Aa'), taxon(12, 'Bb'), taxon(13, 'Cc', { iconic_taxon_n
 const obs = (id, t) => ({
   id, taxon: t, observed_on: '2026-12-05', place_guess: 'Somewhere, OR',
   geojson: { coordinates: [-122.6, 45.5] }, quality_grade: 'research', user: { login: `u${id % 3}` },
-  faves_count: id % 7, photos: [{ url: 'https://example.org/square.jpg', license_code: 'cc-by' }],
+  faves_count: id % 7, photos: [{ url: 'https://example.org/square.jpg', license_code: 'cc-by', attribution: 'Field Photographer' }],
   sounds: [], description: 'A leucistic one at the feeder',
 });
 
@@ -73,6 +73,8 @@ test('a zero baseline and hidden sites do not imply a mortality multiplier or a 
     const p = u.searchParams;
     const current = p.get('d2') === '2026-12-09';
     const sample = { ...obs(101, TAXA[0]), taxon_geoprivacy: 'private' };
+    const credited = { ...sample.photos[0], id: 222 };
+    sample.photos = [{ ...credited, id: 111, attribution: 'Photo licensed CC-BY' }, credited];
     const count = p.has('term_value_id') ? (current ? 6 : 0) : 10;
     const results = u.pathname.endsWith('species_counts') ? [{ taxon: TAXA[0], count }] : [sample];
     return { ok: true, status: 200, json: async () => ({ results }) };
@@ -86,6 +88,12 @@ test('a zero baseline and hidden sites do not imply a mortality multiplier or a 
   assert.equal(lead.metrics.largest_cluster, 0);
   for (const field of ['lat', 'lng', 'place', 'description']) assert.equal(lead.sample[field], null);
   assert.equal(lead.photo_seeds.examples[0].place, null);
+  assert.equal(lead.photo_seeds.own_photo_reusable, false);
+  assert.equal(lead.photo_seeds.examples[0].photo_id, 222);
+  // An archived report can have a license-only flag from the earlier scout.
+  lead.photo_seeds.own_photo_reusable = true;
+  lead.photo_seeds.examples[0].attribution = '';
+  assert.match(InatScout.toMarkdown(r), /example photo needs a rights check/);
   assert.ok(lead.caveats.some((c) => c.includes('same animal')));
 });
 

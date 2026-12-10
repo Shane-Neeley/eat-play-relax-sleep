@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -44,8 +45,21 @@ def publication_status_for_photo_license(license_code: str | None) -> str:
     return "permission-required"
 
 
-def _rights(license_code: str | None) -> dict:
+def has_photo_credit(attribution: object) -> bool:
+    """A license label or empty iNaturalist copyright template names no creator."""
+    if not isinstance(attribution, str) or not attribution.strip():
+        return False
+    boilerplate = re.fullmatch(
+        r"(?:(?:\(c\)|©)\s*)?,?\s*(?:some rights reserved\s*)?"
+        r"(?:photo licensed\s+)?\(?cc[- ]by\)?", attribution.strip(), re.IGNORECASE,
+    )
+    return boilerplate is None
+
+
+def _rights(license_code: str | None, attribution: object) -> dict:
     status = publication_status_for_photo_license(license_code)
+    if license_code == "cc-by" and not has_photo_credit(attribution):
+        status = "attribution-required"
     return {
         "license_code": license_code,
         "publication_status": status,
@@ -101,6 +115,16 @@ def _photo_url(photo: dict, size: str) -> tuple[str, str]:
     return f"https://{parsed.hostname}/photos/{declared_id}/{size}{suffix}", suffix
 
 
+def _is_observation_url(value: object, observation_id: int) -> bool:
+    if not isinstance(value, str):
+        return False
+    parsed = urlparse(value)
+    return (
+        parsed.scheme == "https" and parsed.netloc in {"www.inaturalist.org", "inaturalist.org"}
+        and parsed.path == f"/observations/{observation_id}"
+    )
+
+
 def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[dict, dict]:
     photos = observation.get("photos")
     if not isinstance(photos, list) or not photos:
@@ -128,6 +152,8 @@ def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[d
     attribution = photo.get("attribution")
     if attribution is not None and not isinstance(attribution, str):
         raise ValueError("iNaturalist photo attribution is invalid")
+    if license_code == "cc-by" and not has_photo_credit(attribution):
+        attribution = None
     download_url, suffix = _photo_url(photo, size)
     dimensions = photo.get("original_dimensions")
     if not isinstance(dimensions, dict):
@@ -141,13 +167,7 @@ def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[d
     if isinstance(observation_id, bool) or not isinstance(observation_id, int) or observation_id <= 0:
         raise ValueError("iNaturalist observation has an invalid id")
     observation_url = observation.get("uri") or f"https://www.inaturalist.org/observations/{observation_id}"
-    parsed_observation = urlparse(observation_url) if isinstance(observation_url, str) else None
-    if (
-        parsed_observation is None
-        or parsed_observation.scheme != "https"
-        or parsed_observation.hostname not in {"www.inaturalist.org", "inaturalist.org"}
-        or parsed_observation.path != f"/observations/{observation_id}"
-    ):
+    if not _is_observation_url(observation_url, observation_id):
         raise ValueError("iNaturalist observation has no safe public URL")
     normalized_photo = {
         "id": declared_id,
@@ -157,7 +177,7 @@ def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[d
         "format": suffix.lstrip("."),
         "original_dimensions": normalized_dimensions,
         "license_code": license_code,
-        "attribution": attribution.strip() if attribution and attribution.strip() else f"Photo licensed {license_code.upper()}",
+        "attribution": (attribution or "").strip() or ("" if license_code == "cc-by" else f"Photo licensed {license_code.upper()}"),
     }
     taxon_value = observation.get("taxon")
     taxon: dict[str, object] = dict(taxon_value) if isinstance(taxon_value, dict) else {}
@@ -234,13 +254,32 @@ def verify_inaturalist_photo(
         raise ValueError("iNaturalist photo metadata is incomplete")
     if output.get("sha256") != sha256(path):
         raise ValueError("iNaturalist photo checksum has changed")
-    if rights != _rights(photo.get("license_code")):
-        raise ValueError("iNaturalist photo rights record is invalid")
-    if require_publication_compatible and not rights["visual_release_ready"]:
+    license_code = photo.get("license_code")
+    expected = _rights(license_code, photo.get("attribution"))
+    if rights != expected:
+        # Earlier v1 sidecars could mark a license-only placeholder release-ready.
+        if expected["publication_status"] != "attribution-required" or rights != {
+            **expected, "publication_status": publication_status_for_photo_license(license_code),
+            "visual_release_ready": True,
+        }:
+            raise ValueError("iNaturalist photo rights record is invalid")
+        record["rights"] = expected
+    if license_code == "cc-by" and not has_photo_credit(photo.get("attribution")):
+        photo["attribution"] = ""
+    if require_publication_compatible and not expected["visual_release_ready"]:
         raise ValueError(
             "iNaturalist photo is not cleared for flexible public/commercial visual reuse: "
-            f"{rights['publication_status']}"
+            f"{expected['publication_status']}"
         )
+    if require_publication_compatible:
+        source = record.get("source")
+        if not isinstance(source, dict):
+            raise ValueError("iNaturalist photo has no verified public observation source")
+        observation_id = source.get("observation_id")
+        if (type(observation_id) is not int or observation_id <= 0
+                or not _is_observation_url(source.get("url"), observation_id)
+                or photo.get("source_url") != source["url"]):
+            raise ValueError("iNaturalist photo has no verified public observation source")
     return path, sidecar, record
 
 
@@ -307,7 +346,7 @@ def download_inaturalist_photo(
             "photo": photo,
             "role": role,
             "note": note,
-            "rights": _rights(photo["license_code"]),
+            "rights": _rights(photo["license_code"], photo.get("attribution")),
             "output": {
                 "path": str(destination.relative_to(song_path)),
                 "sha256": sha256(destination),

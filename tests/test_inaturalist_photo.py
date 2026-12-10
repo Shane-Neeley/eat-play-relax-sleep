@@ -146,6 +146,48 @@ class INaturalistPhotoTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not cleared"):
                 verify_inaturalist_photo(reference, require_publication_compatible=True)
 
+    def test_cc_by_without_creator_credit_is_reference_only_including_legacy_sidecars(self):
+        for credit in (None, "   ", "(c) , some rights reserved (CC BY)", "Photo licensed CC-BY"):
+            with self.subTest(credit=credit), tempfile.TemporaryDirectory() as folder:
+                song = new_song(Path(folder) / "songs", "Unknown Photographer")
+                payload = json.loads(observation_payload())
+                payload["results"][0]["photos"][0]["attribution"] = credit
+                response = json.dumps(payload).encode()
+                with patch("eprs.inaturalist_photo.urlopen", side_effect=[
+                    FakeResponse(response), FakeResponse(b"\xff\xd8\xff\xe0study-only"),
+                ]):
+                    reference, sidecar, record = download_inaturalist_photo(390608319, song, "study")
+                self.assertFalse(record["rights"]["visual_release_ready"])
+                self.assertEqual(record["photo"]["attribution"], "")
+                with self.assertRaisesRegex(ValueError, "attribution-required"):
+                    verify_inaturalist_photo(reference, require_publication_compatible=True)
+                # Older sidecars claimed the license itself was a photo credit.
+                record["photo"]["attribution"] = "Photo licensed CC-BY"
+                record["rights"].update(visual_release_ready=True,
+                                        publication_status="commercial-compatible-subject-to-attribution")
+                sidecar.write_text(json.dumps(record))
+                with patch("eprs.inaturalist_photo.urlopen", return_value=FakeResponse(response)):
+                    _, _, reread = download_inaturalist_photo(390608319, song, "study")
+                self.assertFalse(reread["rights"]["visual_release_ready"])
+                self.assertEqual(json.loads(sidecar.read_text()), record)
+                with self.assertRaisesRegex(ValueError, "attribution-required"):
+                    verify_inaturalist_photo(reference, require_publication_compatible=True)
+
+    def test_cc0_without_credit_can_be_published_with_its_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(Path(folder) / "songs", "Public Domain Photo")
+            payload = json.loads(observation_payload("cc0"))
+            payload["results"][0]["photos"][0]["attribution"] = None
+            with patch("eprs.inaturalist_photo.urlopen", side_effect=[
+                FakeResponse(json.dumps(payload).encode()), FakeResponse(b"\xff\xd8\xff\xe0cc0"),
+            ]):
+                reference, sidecar, record = download_inaturalist_photo(390608319, song, "study")
+            verify_inaturalist_photo(reference, require_publication_compatible=True)
+            del record["source"]["url"]
+            sidecar.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "public observation source"):
+                verify_inaturalist_photo(reference, require_publication_compatible=True)
+
     def test_multiple_photos_require_an_explicit_photo_id(self):
         with tempfile.TemporaryDirectory() as folder:
             song = new_song(Path(folder) / "songs", "Multiple Photos")

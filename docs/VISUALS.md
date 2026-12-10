@@ -111,6 +111,10 @@ score, using paths relative to that score:
 ]
 ```
 
+A CC BY photo needs a credit from the photo record and its public observation
+source. A license-only credit keeps the image available for private study.
+This also applies when verifying an older frozen photo.
+
 The renderer verifies each adjacent `eprs.inaturalist-photo/v1` sidecar and
 checksum, refuses licenses outside CC0/CC BY for this public-ready path, stages
 only the verified local bytes, and records every source in the render sidecar.

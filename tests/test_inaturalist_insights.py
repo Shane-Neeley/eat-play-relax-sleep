@@ -102,6 +102,47 @@ class InaturalistInsightsTests(unittest.TestCase):
         self.assertEqual(sensitive["generalized_place"], "region withheld")
         self.assertEqual(generalize_place("45.5123, -122.6789, Oregon"), "Oregon")
 
+    def test_missing_users_cannot_establish_distinct_accounts_or_one_observer(self):
+        day = "2026-12-09"
+        anon = [{"id": i, "observed_on": day} for i in (1, 2, 3)]
+        summary = summarize_observer_independence(anon)
+        self.assertEqual(summary["distinct_observers"], 0)
+        self.assertEqual(summary["observer_days"], 0)
+        self.assertEqual(summary["unknown_observer_records"], 3)
+        self.assertFalse(summary["single_observer_cluster"])
+        mixed = [
+            {"id": 4, "user": {"id": 8, "login": "Observer"}, "observed_on": day},
+            {"id": 5, "user": {"login": "observer"}, "observed_on": day},
+            {"id": 6, "user_id": 8, "observed_on": "2026-12-10"},
+        ]
+        summary = summarize_observer_independence(anon + mixed)
+        self.assertEqual(summary["distinct_observers"], 1)
+        self.assertEqual(summary["observer_days"], 2)
+        self.assertEqual(summary["unknown_observer_records"], 3)
+        self.assertFalse(summary["single_observer_cluster"])
+        self.assertTrue(summarize_observer_independence(mixed)["single_observer_cluster"])
+
+    def test_annotations_preserve_evidence_ids_and_count_records(self):
+        def ann(attr, value, score=0):
+            return {"controlled_attribute_id": attr, "controlled_value_id": value, "vote_score": score}
+
+        observations = [
+            {"id": 1, "annotations": [
+                ann(22, 25), ann(22, 26), ann(22, 27), ann(22, 23), ann(22, 26),
+                ann(22, 38), ann(22, 999), ann(36, 40), ann(12, 13, -1),
+            ]},
+            {"id": 2, "annotations": [ann(22, 26), ann(36, 38), ann(12, 13)]},
+        ]
+        summary = summarize_observer_independence(observations)
+        self.assertEqual(summary["annotation_counts"], {
+            "12:13": 1, "22:23": 1, "22:25": 1, "22:26": 2, "22:27": 1, "36:38": 1, "36:40": 1,
+        })
+        self.assertEqual(summary["annotations"], [
+            "Evidence of Presence: Track (2)", "Evidence of Presence: Bone (1)",
+            "Evidence of Presence: Feather (1)", "Evidence of Presence: Scat (1)",
+            "Flowers and Fruits: Flowers (1)", "Leaves: Green Leaves (1)", "Leaves: No Live Leaves (1)",
+        ])
+
     def test_commercial_audio_filters_nc_and_missing_attribution(self):
         obs = [
             {
@@ -212,7 +253,9 @@ class InaturalistInsightsTests(unittest.TestCase):
                 return {
                     "total_results": 3,
                     "results": [
-                        {"id": 1, "observed_on": "2026-12-04", "place_guess": "Portland, OR", "user": {"id": 10}, "taxon": {}},
+                        {"id": 1, "observed_on": "2026-12-04", "place_guess": "Portland, OR", "user": {"id": 10},
+                         "taxon": {}, "annotations": [{"controlled_attribute_id": 22, "controlled_value_id": 23},
+                                                      {"controlled_attribute_id": 17, "controlled_value_id": 19}]},
                         {"id": 2, "observed_on": "2026-12-05", "place_guess": "Portland, OR", "user": {"id": 11}, "taxon": {}},
                         {"id": 3, "observed_on": "2026-12-06", "place_guess": "Portland, OR", "user": {"id": 12}, "taxon": {}},
                     ],
@@ -241,6 +284,8 @@ class InaturalistInsightsTests(unittest.TestCase):
         md = render_markdown_brief(report)
         self.assertIn("Black-throated Blue Warbler", md)
         self.assertIn("CC audio ready", md)
+        self.assertIn("mortality-event", top["event_flags"])
+        self.assertIn("Evidence of Presence: Feather (1)", md)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
@@ -264,6 +309,12 @@ class InaturalistInsightsTests(unittest.TestCase):
             self.assertEqual(refreshed["best_score"], top["score"])
             self.assertEqual(refreshed["status"], "shortlisted")
             self.assertIn("Recheck the matched weeks", render_markdown_brief({**report, "schema": "eprs.wildlife-insights/v1"}))
+            prior = "eprs.wildlife-insights/v2"
+            self.assertIn("Verify observer identities", render_markdown_brief({**report, "schema": prior}))
+            self.assertNotIn("Recheck the matched weeks", render_markdown_brief({**report, "schema": prior}))
+            backlog["entries"][0].update(score_schema=prior, best_score=1000)
+            backlog_path.write_text(json.dumps(backlog), encoding="utf-8")
+            self.assertEqual(update_backlog(backlog_path, report)["entries"][0]["best_score"], top["score"])
             seen = load_seen_taxa(backlog_path, cooldown_days=14, today=date(2026, 12, 8))
             self.assertIn(999, seen)
 
@@ -277,6 +328,11 @@ class InaturalistInsightsTests(unittest.TestCase):
                 return {"results": rows if current else [], "total_results": int(current)}
             if route.path.endswith("/histogram"):
                 return {"results": {"month_of_year": {"12": 2}}}
+            if current and params.get("per_page") == ["30"]:
+                return {"total_results": 2, "results": [
+                    {"id": 7, "annotations": [{"controlled_attribute_id": 12, "controlled_value_id": 13}]},
+                    {"id": 8, "annotations": [{"controlled_attribute_id": 12, "controlled_value_id": 15}]},
+                ]}
             return {"results": [], "total_results": 2 if current else 0}
 
         report = run_insights_scan(
@@ -289,6 +345,8 @@ class InaturalistInsightsTests(unittest.TestCase):
         self.assertIsNone(finding["expected_count"])
         self.assertIsNone(finding["enrichment_ratio"])
         self.assertIn("no-baseline-effort", finding["anomaly_tags"])
+        self.assertIn("flowering-event", finding["event_flags"])
+        self.assertIn("Flowers and Fruits: Flowers (1)", render_markdown_brief(report))
         self.assertNotIn("zero-baseline", finding["anomaly_tags"])
         self.assertIn("no historical reporting effort", render_markdown_brief(report))
 

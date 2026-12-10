@@ -24,41 +24,31 @@ from urllib.parse import urlencode, urlparse
 from .inaturalist_audio import INATURALIST_API, _sound_request
 from .system import utc_now
 
-SCHEMA = "eprs.wildlife-insights/v2"
+SCHEMA = "eprs.wildlife-insights/v3"
+SCORE_VERSIONS = {"eprs.wildlife-insights/v1": 1, "eprs.wildlife-insights/v2": 2, SCHEMA: 3}
 BACKLOG_SCHEMA = "eprs.wildlife-backlog/v1"
 DEFAULT_USER_AGENT = "EPRS-wildlife-insights/1.0 (read-only ecological anomaly research)"
 MIN_REQUEST_INTERVAL_SECONDS = 1.85
 ANIMALIA_TAXON_ID = 1
 
-# iNaturalist controlled term IDs (public taxonomy/annotation vocabulary).
-CONTROLLED_TERM_LABELS = {
-    1: "Life Stage",
-    9: "Sex",
-    12: "Plant Phenology",
-    17: "Alive or Dead",
-    22: "Evidence of Presence",
-}
-CONTROLLED_VALUE_LABELS = {
-    2: "Adult",
-    3: "Teneral",
-    4: "Pupa",
-    5: "Nymph",
-    6: "Larva",
-    7: "Egg",
-    8: "Juvenile",
-    10: "Female",
-    11: "Male",
-    13: "Flowering",
-    14: "Fruiting",
-    15: "Flower Budding",
-    18: "Alive",
-    19: "Dead",
-    20: "Cannot Be Determined",
-    24: "Organism",
-    25: "Track",
-    26: "Scat",
-    27: "Feather",
-    29: "Gall",
+# English terms from https://api.inaturalist.org/v1/controlled_terms?locale=en
+# Keep attribute/value pairs together so an invalid combination cannot become evidence.
+CONTROLLED_TERMS = {
+    1: ("Life Stage", {
+        2: "Adult", 3: "Teneral", 4: "Pupa", 5: "Nymph", 6: "Larva",
+        7: "Egg", 8: "Juvenile", 16: "Subimago",
+    }),
+    9: ("Sex", {10: "Female", 11: "Male", 20: "Cannot Be Determined"}),
+    12: ("Flowers and Fruits", {
+        13: "Flowers", 14: "Fruits or Seeds", 15: "Flower Buds", 21: "No Flowers or Fruits",
+    }),
+    17: ("Alive or Dead", {18: "Alive", 19: "Dead", 20: "Cannot Be Determined"}),
+    22: ("Evidence of Presence", {
+        23: "Feather", 24: "Organism", 25: "Scat", 26: "Track", 27: "Bone", 28: "Molt",
+        29: "Gall", 30: "Egg", 31: "Hair", 32: "Leafmine", 35: "Construction",
+    }),
+    33: ("Established", {34: "Not Established"}),
+    36: ("Leaves", {37: "Breaking Leaf Buds", 38: "Green Leaves", 39: "Colored Leaves", 40: "No Live Leaves"}),
 }
 
 STREET_LEVEL_PATTERN = re.compile(
@@ -440,25 +430,40 @@ def is_sensitive_observation(obs: dict[str, Any]) -> bool:
     )
 
 
-def extract_annotations(observations: list[dict[str, Any]]) -> list[str]:
-    """Summarize iNaturalist controlled term annotations (life stage, dead, flowering)."""
-    counts: dict[str, int] = {}
+def _annotation_counts(observations: list[dict[str, Any]]) -> dict[tuple[int, int], int]:
+    """Count sampled records with each recognized attribute/value pair."""
+    counts: dict[tuple[int, int], int] = {}
     for obs in observations:
+        pairs: set[tuple[int, int]] = set()
         for ann in obs.get("annotations") or []:
-            if not isinstance(ann, dict):
+            if not isinstance(ann, dict) or (ann.get("vote_score") or 0) < 0:
                 continue
-            attr_id = ann.get("controlled_attribute_id")
-            val_id = ann.get("controlled_value_id")
-            if attr_id in CONTROLLED_TERM_LABELS and val_id in CONTROLLED_VALUE_LABELS:
-                label = f"{CONTROLLED_TERM_LABELS[attr_id]}: {CONTROLLED_VALUE_LABELS[val_id]}"
-                counts[label] = counts.get(label, 0) + 1
-    return [f"{label} ({count})" for label, count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+            attr = ann.get("controlled_attribute_id")
+            value = ann.get("controlled_value_id")
+            if attr in CONTROLLED_TERMS and value in CONTROLLED_TERMS[attr][1]:
+                pairs.add((attr, value))
+        for pair in pairs:
+            counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+def _annotation_labels(counts: dict[tuple[int, int], int]) -> list[str]:
+    labels = []
+    for (attr, value), count in counts.items():
+        term, values = CONTROLLED_TERMS[attr]
+        labels.append((f"{term}: {values[value]}", count))
+    labels.sort(key=lambda item: (-item[1], item[0]))
+    return [f"{label} ({count})" for label, count in labels]
+
+
+def extract_annotations(observations: list[dict[str, Any]]) -> list[str]:
+    return _annotation_labels(_annotation_counts(observations))
 
 
 def summarize_observer_independence(observations: list[dict[str, Any]]) -> dict[str, Any]:
     """Measure distinct accounts and observer-days to separate real events from upload bursts."""
-    accounts: set[str] = set()
-    observer_days: set[tuple[str, str]] = set()
+    known_records: list[tuple[int | None, str, str]] = []
+    ids_by_login: dict[str, int] = {}
     dates: set[str] = set()
     sensitive_any = False
     sample_obs: dict[str, Any] | None = None
@@ -471,18 +476,30 @@ def summarize_observer_independence(observations: list[dict[str, Any]]) -> dict[
         if is_sensitive_observation(obs):
             sensitive_any = True
         user = obs.get("user") or {}
-        account_key = str(user.get("id") or user.get("login") or obs.get("id") or "")
+        user_id = user.get("id") or obs.get("user_id")
+        if type(user_id) is not int or user_id <= 0:
+            user_id = None
+        login = user.get("login")
+        login = login.strip().casefold() if isinstance(login, str) else ""
         obs_date = str(obs.get("observed_on") or "")[:10]
-        if account_key:
-            accounts.add(account_key)
         if obs_date:
             dates.add(obs_date)
-        if account_key and obs_date:
-            observer_days.add((account_key, obs_date))
+        if user_id or login:
+            known_records.append((user_id, login, obs_date))
+        if user_id and login:
+            ids_by_login[login] = user_id
 
+    accounts: set[int | str] = set()
+    observer_days: set[tuple[int | str, str]] = set()
+    for user_id, login, obs_date in known_records:
+        key = user_id or ids_by_login.get(login) or login
+        accounts.add(key)
+        if obs_date:
+            observer_days.add((key, obs_date))
     sample_count = len(observations)
     distinct_observers = len(accounts)
-    single_observer_cluster = sample_count >= 3 and distinct_observers == 1
+    unknown_observer_records = sample_count - len(known_records)
+    single_observer_cluster = sample_count >= 3 and distinct_observers == 1 and not unknown_observer_records
     sample_id = sample_obs.get("id") if sample_obs else None
     sample_url = (
         f"https://www.inaturalist.org/observations/{sample_id}"
@@ -494,9 +511,11 @@ def summarize_observer_independence(observations: list[dict[str, Any]]) -> dict[
         if sample_obs
         else "general region"
     )
+    annotation_counts = _annotation_counts(observations)
     return {
         "sample_count": sample_count,
         "distinct_observers": distinct_observers,
+        "unknown_observer_records": unknown_observer_records,
         "observer_days": len(observer_days),
         "observation_dates": sorted(dates),
         "sensitive": sensitive_any,
@@ -504,7 +523,8 @@ def summarize_observer_independence(observations: list[dict[str, Any]]) -> dict[
         "sample_observation_id": sample_id,
         "sample_observation_url": sample_url,
         "generalized_place": sample_place,
-        "annotations": extract_annotations(observations),
+        "annotations": _annotation_labels(annotation_counts),
+        "annotation_counts": {f"{attr}:{value}": count for (attr, value), count in sorted(annotation_counts.items())},
     }
 
 
@@ -639,7 +659,7 @@ def score_insight(
         elif flag == "flowering-event":
             score += 16.0
             tags.append("flowering-phenology")
-            reasons.append("Flagged with Plant Phenology: Flowering annotation")
+            reasons.append("Community annotation records flowers on a sampled plant")
 
     # 5. Conservation / endemism (only for native taxa)
     if not introduced:
@@ -665,10 +685,10 @@ def score_insight(
     elif distinct >= 3:
         score += 14.0
         tags.append("multi-observer")
-        reasons.append(f"Corroborated across {distinct} independent accounts ({obs_days} observer-days)")
+        reasons.append(f"Sample includes {distinct} known accounts ({obs_days} observer-days)")
     elif distinct == 2:
         score += 8.0
-        reasons.append(f"Seen by 2 independent accounts ({obs_days} observer-days)")
+        reasons.append(f"Sample includes 2 known accounts ({obs_days} observer-days)")
     elif current_count == 1:
         falsifications.append("Single sighting; verify photo/audio diagnostic marks independently before scripting.")
 
@@ -1021,9 +1041,9 @@ def scan_region(
         )
         observer = summarize_observer_independence(obs_payload.get("results") or [])
         event_flags: list[str] = []
-        if tid in mortality_taxa or any("Alive or Dead: Dead" in a for a in observer["annotations"]):
+        if tid in mortality_taxa or "17:19" in observer["annotation_counts"]:
             event_flags.append("mortality-event")
-        if any("Plant Phenology: Flowering" in a for a in observer["annotations"]):
+        if "12:13" in observer["annotation_counts"]:
             event_flags.append("flowering-event")
 
         # A species missing from a truncated page may still have been reported.
@@ -1283,10 +1303,16 @@ def render_markdown_brief(report: dict[str, Any]) -> str:
         "| Region | Group | Current obs | Mean baseline obs | Effort ratio | Findings |",
         "| --- | --- | ---: | ---: | ---: | ---: |",
     ]
-    if report.get("schema") != SCHEMA:
+    if report.get("schema") in (None, "eprs.wildlife-insights/v1"):
         lines[4:4] = [
             "> This archived scan could estimate missing weekly counts from monthly history. "
             "Recheck the matched weeks before using its counts, scores or ratios in a release.",
+            "",
+        ]
+    if report.get("schema") != SCHEMA:
+        lines[4:4] = [
+            "> This archived scan could count records without a user as separate accounts. "
+            "Verify observer identities before quoting its observer counts or ranking.",
             "",
         ]
     for reg in report.get("regions") or []:
@@ -1323,6 +1349,11 @@ def render_markdown_brief(report: dict[str, Any]) -> str:
             f"({f['baseline_years']} yrs, {comparison}) · "
             f"**Observers:** {f['observer']['distinct_observers']} accounts, {f['observer']['observer_days']} observer-days"
         )
+        if f["observer"].get("unknown_observer_records"):
+            lines.append(f"- **Records with unknown observer:** {f['observer']['unknown_observer_records']} in this sample")
+        if f["observer"].get("annotation_counts"):
+            labels = ", ".join(f["observer"]["annotations"])
+            lines.append(f"- **Annotations in the {f['observer']['sample_count']}-record sample:** {labels}")
         phen = f["phenology"]
         if phen["regional_total"] > 0:
             lines.append(
@@ -1397,7 +1428,9 @@ def update_backlog(backlog_path: Path, report: dict[str, Any], *, min_score: flo
         key = f"{finding['region_slug']}:taxon-{finding['taxon_id']}"
         current = entries_by_key.get(key)
         previous_method = (current or {}).get("score_schema") or "eprs.wildlife-insights/v1"
-        replaces_legacy = current is not None and incoming_method == SCHEMA and previous_method != SCHEMA
+        replaces_legacy = current is not None and (
+            SCORE_VERSIONS.get(incoming_method, 0) > SCORE_VERSIONS.get(previous_method, 0)
+        )
         if not replaces_legacy and float(finding.get("score") or 0.0) < min_score:
             continue
         if current is None:
