@@ -24,7 +24,7 @@ from urllib.parse import urlencode, urlparse
 from .inaturalist_audio import INATURALIST_API, _sound_request
 from .system import utc_now
 
-SCHEMA = "eprs.wildlife-insights/v1"
+SCHEMA = "eprs.wildlife-insights/v2"
 BACKLOG_SCHEMA = "eprs.wildlife-backlog/v1"
 DEFAULT_USER_AGENT = "EPRS-wildlife-insights/1.0 (read-only ecological anomaly research)"
 MIN_REQUEST_INTERVAL_SECONDS = 1.85
@@ -1283,6 +1283,12 @@ def render_markdown_brief(report: dict[str, Any]) -> str:
         "| Region | Group | Current obs | Mean baseline obs | Effort ratio | Findings |",
         "| --- | --- | ---: | ---: | ---: | ---: |",
     ]
+    if report.get("schema") != SCHEMA:
+        lines[4:4] = [
+            "> This archived scan could estimate missing weekly counts from monthly history. "
+            "Recheck the matched weeks before using its counts, scores or ratios in a release.",
+            "",
+        ]
     for reg in report.get("regions") or []:
         eff = reg["effort"]
         effort_label = "unavailable" if eff["effort_ratio"] is None else f"{eff['effort_ratio']:.2f}x"
@@ -1385,12 +1391,15 @@ def update_backlog(backlog_path: Path, report: dict[str, Any], *, min_score: flo
         str(e["key"]): e for e in existing.get("entries") or [] if isinstance(e, dict) and e.get("key")
     }
     target_date = report["target_date"]
+    incoming_method = report.get("schema") or "eprs.wildlife-insights/v1"
 
     for finding in report.get("top_insights") or []:
-        if float(finding.get("score") or 0.0) < min_score:
-            continue
         key = f"{finding['region_slug']}:taxon-{finding['taxon_id']}"
         current = entries_by_key.get(key)
+        previous_method = (current or {}).get("score_schema") or "eprs.wildlife-insights/v1"
+        replaces_legacy = current is not None and incoming_method == SCHEMA and previous_method != SCHEMA
+        if not replaces_legacy and float(finding.get("score") or 0.0) < min_score:
+            continue
         if current is None:
             entries_by_key[key] = {
                 "key": key,
@@ -1406,6 +1415,7 @@ def update_backlog(backlog_path: Path, report: dict[str, Any], *, min_score: flo
                 "iconic_taxon_name": finding["iconic_taxon_name"],
                 "is_animal": finding["is_animal"],
                 "best_score": finding["score"],
+                "score_schema": incoming_method,
                 "anomaly_tags": finding["anomaly_tags"],
                 "reasons": finding["reasons"],
                 "falsification_checks": finding["falsification_checks"],
@@ -1419,10 +1429,12 @@ def update_backlog(backlog_path: Path, report: dict[str, Any], *, min_score: flo
             current["last_surfaced_date"] = target_date
             if target_date not in current.get("sightings_days", []):
                 current.setdefault("sightings_days", []).append(target_date)
-            if finding["score"] > float(current.get("best_score") or 0.0):
+            if replaces_legacy or (previous_method == incoming_method and finding["score"] > float(current.get("best_score") or 0.0)):
                 current["best_score"] = finding["score"]
+                current["score_schema"] = incoming_method
                 current["anomaly_tags"] = finding["anomaly_tags"]
                 current["reasons"] = finding["reasons"]
+                current["falsification_checks"] = finding["falsification_checks"]
             if finding["commercial_audio"].get("count", 0) > int(current.get("commercial_audio_count") or 0):
                 current["commercial_audio_count"] = finding["commercial_audio"]["count"]
                 current["commercial_audio_sample"] = (finding["commercial_audio"].get("candidates") or [None])[0]

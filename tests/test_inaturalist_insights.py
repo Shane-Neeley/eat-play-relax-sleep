@@ -256,7 +256,14 @@ class InaturalistInsightsTests(unittest.TestCase):
             self.assertEqual(len(backlog["entries"]), 1)
             # Mark shortlisted -> should enter seen_taxa within cooldown
             backlog["entries"][0]["status"] = "shortlisted"
+            # A larger archived score may have used an estimated comparison.
+            backlog["entries"][0].pop("score_schema")
+            backlog["entries"][0]["best_score"] = 1000
             backlog_path.write_text(json.dumps(backlog), encoding="utf-8")
+            refreshed = update_backlog(backlog_path, report, min_score=1000)["entries"][0]
+            self.assertEqual(refreshed["best_score"], top["score"])
+            self.assertEqual(refreshed["status"], "shortlisted")
+            self.assertIn("Recheck the matched weeks", render_markdown_brief({**report, "schema": "eprs.wildlife-insights/v1"}))
             seen = load_seen_taxa(backlog_path, cooldown_days=14, today=date(2026, 12, 8))
             self.assertIn(999, seen)
 

@@ -66,5 +66,7 @@ uv run python scripts/wildlife_insights.py \
   query URLs. A zero baseline has no defined fold change. When the whole region
   has no reports in the comparison weeks, the reporting trend is unknown.
   The monthly histogram answers a separate question about seasonality.
+  Reports marked `eprs.wildlife-insights/v1` could estimate a missing weekly
+  count from that histogram. Recheck those older leads before quoting a trend.
 - Discovering a `cc0` or `cc-by` sound URL does not prove the target animal is
   audible. Freeze with `eprs inaturalist`, audit, and audition before composing.
