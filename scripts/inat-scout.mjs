@@ -16,7 +16,7 @@
 //
 // See docs/FIELD_SCOUT.md for what each detector means and what it cannot show.
 (() => {
-  const VERSION = '1.3.1';
+  const VERSION = '1.4.0';
   const API = 'https://api.inaturalist.org/v1';
   const WEB = 'https://www.inaturalist.org/observations';
   const DAY = 86400000;
@@ -160,6 +160,7 @@
     return {
       id: o.id, url: `https://www.inaturalist.org/observations/${o.id}`,
       observed_on: o.observed_on || (o.time_observed_at || '').slice(0, 10) || null,
+      created_on: o.created_at_details?.date || (o.created_at || '').slice(0, 10) || null,
       place: obscured ? null : o.place_guess || null, lat, lng, obscured, quality: o.quality_grade,
       user: o.user ? o.user.login : null, faves: o.faves_count || 0,
       photo: photo && photo.url ? photo.url.replace('/square.', '/medium.') : null,
@@ -636,7 +637,14 @@
     r.leads.forEach((l, i) => {
       L.push(`## ${i + 1}. ${l.title}`, '');
       L.push(`Detector: ${l.detector} · Area: ${l.area} · Score: ${l.score}`);
-      if (l.sample) L.push(`Example: [observation ${l.sample.id}](${l.sample.url}) · ${l.sample.observed_on || ''} · ${l.sample.place || ''} · ${l.sample.quality}${l.sample.obscured ? ' · obscured location' : ''}`);
+      if (l.sample) {
+        const s = l.sample;
+        const fields = [`Example: [observation ${s.id}](${s.url})`];
+        if (s.observed_on) fields.push(`observed ${s.observed_on}`);
+        if (s.created_on && s.created_on !== s.observed_on) fields.push(`uploaded ${s.created_on}`);
+        fields.push(s.place, s.quality, s.obscured && 'obscured location');
+        L.push(fields.filter(Boolean).join(' · '));
+      }
       const m = { ...l.metrics };
       delete m.month_of_year;
       L.push(`Metrics: ${Object.entries(m).map(([k, v]) => `${k}=${v}`).join(', ')}`);

@@ -101,6 +101,12 @@ Do these in order and stop at the first failure.
 5. Write the one-sentence finding and the observation that could prove it wrong.
 6. Check rights for every photo and sound you plan to show or sample.
 
+For a press-related lead, count field observation dates and iNaturalist upload
+dates separately against the publication date of the independent report.
+State explicitly whether the cutoff includes the publication day. Use the
+sample's `observed_on` and `created_on` fields. Older scout examples can lack
+the upload date. Check the original record before counting it in that series.
+
 A lead that fails stays in the ledger as `rejected` with the reason. That
 history is how the scout gets better.
 

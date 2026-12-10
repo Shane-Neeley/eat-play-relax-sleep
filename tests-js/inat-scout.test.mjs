@@ -8,7 +8,7 @@ const taxon = (id, name, extra = {}) => ({
 });
 const TAXA = [taxon(11, 'Aa'), taxon(12, 'Bb'), taxon(13, 'Cc', { iconic_taxon_name: 'Aves' })];
 const obs = (id, t) => ({
-  id, taxon: t, observed_on: '2026-12-05', place_guess: 'Somewhere, OR',
+  id, taxon: t, observed_on: '2026-12-05', created_at: '2026-12-06T23:40:00-08:00', place_guess: 'Somewhere, OR',
   geojson: { coordinates: [-122.6, 45.5] }, quality_grade: 'research', user: { login: `u${id % 3}` },
   faves_count: id % 7, photos: [{ url: 'https://example.org/square.jpg', license_code: 'cc-by', attribution: 'Field Photographer' }],
   sounds: [], description: 'A leucistic one at the feeder',
@@ -44,6 +44,20 @@ test('runs every detector without network and ranks leads', async () => {
   assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
   assert.ok(r.requests_used <= InatScout.DEFAULTS.budget);
   assert.match(InatScout.toMarkdown(r), /# Field scout · 2026-12-08/);
+});
+
+test('preserves the local upload day and renders older examples without inventing a date', async () => {
+  const r = await InatScout.run({ delayMs: 0, until: '2026-12-08', profiles: ['oregon'], detectors: ['off_season'] });
+  const lead = r.leads.find((l) => l.sample);
+  assert.ok(lead);
+  assert.equal(lead.sample.created_on, '2026-12-06');
+  const single = { ...r, leads: [lead] };
+  assert.match(InatScout.toMarkdown(single), /observed 2026-12-05 · uploaded 2026-12-06/);
+  lead.sample.created_on = lead.sample.observed_on;
+  assert.doesNotMatch(InatScout.toMarkdown(single), /uploaded /);
+  delete lead.sample.created_on;
+  assert.match(InatScout.toMarkdown(single), /observed 2026-12-05/);
+  assert.doesNotMatch(InatScout.toMarkdown(single), /uploaded /);
 });
 
 test('respects the request budget and reports it', async () => {
