@@ -82,6 +82,8 @@ only when that route is relevant.
   [Shotcut](SHOTCUT.md) — renderer-neutral picture work.
 - [Video delivery](VIDEO.md) and [YouTube assets](YOUTUBE_ASSETS.md) — assemble
   and review a listening video without publishing it.
+- [X video and YouTube Shorts](VIDEO_DISTRIBUTION.md) — choose a musical hook,
+  cut the portrait version, connect it to the full film and measure the release.
 - [Release packages](RELEASES.md) and [publication](PUBLICATION.md) — rights,
   credits, checksums, offline upload inputs, and append-only receipts.
 - [Distribution](DISTRIBUTION.md) — distributor-ready handoffs for streaming
