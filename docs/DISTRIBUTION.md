@@ -8,6 +8,8 @@ and Apple's current delivery requirements are defined in its [Apple Music
 Specification](https://help.apple.com/itc/musicspec/en.lproj/static.html).
 Those account and submission steps remain external and separately authorized.
 
+For an album, use the [ranked Spotify release routes](../albums/README.md#spotify-release-routes) and the plan in its local album folder. RouteNote Free is the starting point for a zero-budget release. ONCE offers an agent connector when a per-track fee is acceptable.
+
 ## Package a release
 
 Start from an approved, fully listened-through lossless master. Artwork must be
@@ -49,3 +51,5 @@ The rights confirmation is a human gate, not a prediction. Confirm composition,
 recording, sample, performer, voice, image, and artwork rights before setting
 `rights.confirmed` to true. Any raw recording traced into the master additionally
 requires an EPRS recording session and public recording clearance.
+
+Answer the distributor’s questions for each finished track using its production notes. An authored score rendered with synthesis, a licensed field recording, and a model-generated vocal are different contributions. Keep the underlying credits and permissions available for review. Assess a YouTube cut separately under its own disclosure rules, which include GenAI music when it is the main focus. [RouteNote content guidance](https://support.routenote.com/kb-article/can-i-upload-ai-releases/) · [YouTube guidance](https://support.google.com/youtube/answer/14328491) · [Video distribution](VIDEO_DISTRIBUTION.md)

@@ -35,36 +35,15 @@ The canonical song workspace remains `songs/<song-slug>/`. If a release needs
 to be revised, revise and approve it there, then replace the album handoff as a
 new verified snapshot.
 
-## Ranked distributors for EPRS
+## Spotify release routes
 
-Ranking checked on 2026-08-12. Prices and policies change; recheck the linked
-official page immediately before paying or submitting.
+Use one distributor per release. Choose by the budget, the primary artist on each track, and how much of submission the agent can handle. Recheck pricing and eligibility against the final tracklist. [Spotify provider directory](https://artists.spotify.com/providers)
 
-| Rank | Distributor | Current cost shape | Best fit | Main catch |
-| ---: | --- | --- | --- | --- |
-| **1** | **[LANDR Distribution](https://www.landr.com/music-distribution)** | From about $24/year; unlimited releases; 100% of master royalties | Best overall balance for a frequent one-artist EPRS catalog | Confirm the current plan and content review terms at checkout; bundled mastering is unnecessary when EPRS already has an approved master |
-| **2** | **[DistroKid Musician Plus](https://distrokid.com/pricing/)** | About $44.99/year for scheduled dates and a custom label; unlimited uploads; 100% of earnings | Best fit for frequent releases and the clearest published policy accepting responsibly made AI-assisted music | Optional extras add cost; releases can be removed after cancellation unless each release has the paid Leave a Legacy extra |
-| **3** | **[TuneCore Rising Artist](https://www.tunecore.com/pricing)** | About $24.99/year; unlimited releases to 150+ stores; 100% ownership | Strong mainstream alternative with scheduled dates, splits, and store coverage | Annual renewal; TuneCore states a 20% fee on social-platform revenue |
-| **4** | **[CD Baby](https://cdbaby.com/cd-baby-cost/)** | $14.99 per album, one time; no annual subscription; CD Baby keeps 9% of digital-distribution revenue | Best for a small number of albums that should remain available without a yearly bill | The 9% revenue share continues for the life of the release; less economical for a large, active catalog |
-| **5** | **[RouteNote Free](https://support.routenote.com/kb-article/how-much-does-routenote-cost/)** | No upfront fee; artist receives 85% of net revenue | Best zero-cash fallback or low-risk test release | Gives up 15% of revenue; Premium albums currently add an upfront fee and annual renewal |
-| **6** | **[UnitedMasters DEBUT+](https://support.unitedmasters.com/hc/en-us/articles/29986962444179-How-much-does-a-UnitedMasters-membership-cost)** | $19.99/year; unlimited releases; 100% of royalties; 35+ services | Worth considering when its brand or sync opportunities matter | Narrower store count than the leading options; SELECT costs more |
+1. **RouteNote Free for a $0 release.** There is no upfront or annual fee. The artist receives 85% of the net revenue RouteNote collects. An agent can prepare the files and credits for the web form. Each track can have its own primary artist, and every track primary artist must also appear in the album artist list. Allow time for moderation and store delivery before setting a date. [Pricing](https://support.routenote.com/kb-article/how-much-does-routenote-cost/) · [Artist credits](https://support.routenote.com/kb-article/do-i-need-to-add-a-primary-artist-in-album-details/) · [Current queue](https://support.routenote.com/kb-article/how-long-will-i-be-waiting-for-my-release-to-go-live/)
+2. **ONCE for the fewest manual steps.** Its agent connector can upload local assets, save a draft, quote the fee, submit an approved album, and check Spotify delivery. Track-level primary artists can differ from the album artist. Base pricing is one credit per human-recorded track and two per AI-classified track, at $1 per credit before pack discounts. [Agent workflow](https://docs.once.app/mcp) · [Artist fields](https://docs.once.app/mcp/schema) · [Pricing](https://once.app/pricing)
+3. **LANDR or DistroKid for a recurring catalog with a common artist.** Both require at least one artist on every track. LANDR starts at $24/year. DistroKid lists $24.99/year for Musician and $44.99/year for Musician Plus with a custom release date. Check the actual credits before choosing either. [LANDR plans](https://www.landr.com/digital-distribution) · [LANDR credit rules](https://support.landr.com/hc/en-us/articles/19678641450775-Can-I-release-under-Various-Artists-when-using-LANDR) · [DistroKid plans](https://distrokid.com/pricing/) · [DistroKid credit rules](https://support.distrokid.com/hc/en-us/articles/1500006478301-Understanding-Artist-Roles)
 
-### Recommendation
-
-Start with **LANDR Distribution** for the CashForClankers catalog. It currently
-combines low annual cost, unlimited releases, broad delivery, 100% of master
-royalties, and a promise that released music stays live after cancellation.
-
-Use **DistroKid Musician Plus** instead if its explicit AI-assisted-content
-policy and high-frequency release workflow are more valuable than LANDR's
-lower cost and live-after-cancellation policy. DistroKid permits music made
-with AI tools when the uploader owns the rights, does not impersonate anyone,
-does not infringe, and is not flooding stores with mass-generated spam:
-[official policy](https://support.distrokid.com/hc/en-us/articles/41182362733715-Can-I-Upload-Music-Made-With-AI-Tools-to-DistroKid).
-
-Choose one distributor for a release. Do not send the same album through
-multiple distributors, because duplicate deliveries can create conflicting
-metadata, identifiers, ownership claims, and takedowns.
+For a conventional pay-per-release upload, CD Baby lists $14.99 per album and screens for AI-generated content. For repeated catalog deliveries, Too Lost offers CSV import after support enables it, and LabelGrid offers a paid distribution API. Revisit bulk delivery when several releases are ready. [CD Baby pricing](https://cdbaby.com/pricing) · [Content rules](https://support.cdbaby.com/hc/en-us/articles/41589514049037-Content-Policy-Rules) · [Too Lost CSV](https://help.toolost.com/hc/en-us/articles/9298256399508-How-Do-I-Bulk-Upload-Releases) · [LabelGrid API plans](https://labelgrid.com/pricing/)
 
 ## Required metadata
 
