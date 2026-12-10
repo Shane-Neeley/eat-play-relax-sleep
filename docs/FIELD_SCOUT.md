@@ -13,7 +13,7 @@ a lyric.
   and pairs each lead with a film and song idea.
 - [WILDLIFE_SCOUT.md](WILDLIFE_SCOUT.md) ranks one recent page of observations
   and finds rights-labelled audio and images.
-- `WILDLIFE_INSIGHTS.md` is the Python radar for effort-checked
+- [The ecological radar](WILDLIFE_INSIGHTS.md) checks
   baselines, phenology histograms, local-versus-global vagrant ratios and
   rotating global sentinel regions.
 - This scout is the JavaScript one. It runs in Node or straight from a browser

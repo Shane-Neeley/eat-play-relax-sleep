@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Check wildlife leads against the same week in prior years](docs/WILDLIFE_INSIGHTS.md). The radar retrieves missing counts from truncated species lists and flags weeks with no regional reporting effort.
+
 - [Cut a song for X and YouTube Shorts](docs/VIDEO_DISTRIBUTION.md), show the field record or experiment as the clue appears, and use a viewer’s question to choose the next episode.
 
 - [Make a vertical science explainer](docs/EXPLAINERS.md) with a source for each scene and optional narration. Check the timing before you render.
