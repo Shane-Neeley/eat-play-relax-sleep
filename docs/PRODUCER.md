@@ -209,6 +209,10 @@ Before daily seed selection, use `docs/WILDLIFE_SCOUT.md` to refresh a bounded
 regional shortlist and a sound-specific query when useful. Use the current
 request's region, or the operator's saved region. Retain uncertainty, avoid
 recently selected taxa, and do not force rare species to have usable audio.
+For a chosen taxon, run `eprs inaturalist candidates TAXON_ID --song SONG --out notes/auditions`.
+With `inat-agent` on PATH, the report keeps its dated query, the displayed identification grade,
+and the individual recording credits. EPRS rechecks rights when it freezes each source. Listen
+to a named preview before selecting the call. See the [media workflow](../.agents/skills/inaturalist-api/SKILL.md).
 Read exported `eprs.workbench-brief/v1` files as authored production requests;
 map their tunable musical, voice, album and picture directions into the concept.
 For albums, declare the shared motif and each track's different groove,

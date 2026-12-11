@@ -51,7 +51,7 @@ def has_photo_credit(attribution: object) -> bool:
         return False
     boilerplate = re.fullmatch(
         r"(?:(?:\(c\)|©)\s*)?,?\s*(?:some rights reserved\s*)?"
-        r"(?:photo licensed\s+)?\(?cc[- ]by\)?", attribution.strip(), re.IGNORECASE,
+        r"(?:(?:photo|sound) licensed\s+)?\(?cc[- ]by\)?", attribution.strip(), re.IGNORECASE,
     )
     return boilerplate is None
 

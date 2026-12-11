@@ -39,7 +39,15 @@ def _observation(observation_id: int, user_agent: str, timeout: float) -> dict:
     results = payload.get("results") if isinstance(payload, dict) else None
     if not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict):
         raise ValueError(f"iNaturalist observation was not found: {observation_id}")
+    if results[0].get("id") != observation_id:
+        raise ValueError(f"iNaturalist returned a different observation than requested: {observation_id}")
     return results[0]
+
+
+def _withhold_observation_details(observation: dict) -> bool:
+    taxon = observation.get("taxon")
+    return bool(observation.get("obscured") or (isinstance(taxon, dict) and taxon.get("threatened"))
+                or any(observation.get(key) not in (None, "open") for key in ("geoprivacy", "taxon_geoprivacy")))
 
 
 def _sound_record(observation: dict, sound_id: int | None) -> tuple[dict, dict]:
@@ -85,13 +93,14 @@ def _sound_record(observation: dict, sound_id: int | None) -> tuple[dict, dict]:
         "license_code": license_code,
         "attribution": attribution or "Attribution not supplied by iNaturalist",
     }
+    sensitive = _withhold_observation_details(observation)
     normalized_observation = {
         "id": observation_id,
         "url": observation_url,
-        "observed_on": observation.get("observed_on"),
-        "place_guess": observation.get("place_guess"),
+        "observed_on": None if sensitive else observation.get("observed_on"),
+        "place_guess": None if sensitive else observation.get("place_guess"),
         "contributor": (observation.get("user") or {}).get("login")
-        if isinstance(observation.get("user"), dict) else None,
+        if not sensitive and isinstance(observation.get("user"), dict) else None,
         "taxon": {
             key: observation.get("taxon", {}).get(source_key)
             for key, source_key in (
@@ -194,6 +203,10 @@ def download_inaturalist_sound(
         if not destination.is_file() or not sidecar.is_file():
             raise FileExistsError(f"incomplete iNaturalist audio reference exists: {destination}")
         existing = json.loads(sidecar.read_text(encoding="utf-8"))
+        if _withhold_observation_details(observation) and any(
+            existing.get("source", {}).get(key) for key in ("observed_on", "place_guess", "contributor")
+        ):
+            raise ValueError("saved iNaturalist reference contains observation details now withheld")
         if (
             existing.get("schema") == INATURALIST_SOUND_SCHEMA
             and existing.get("sound", {}).get("id") == sound_id

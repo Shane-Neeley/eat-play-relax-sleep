@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Animal auditions use the installed iNaturalist Agent to find recordings and keep the observation, ID confidence and sound credit with the shortlist.
+
 - The [album guide](albums/README.md#spotify-release-routes) covers a free route to Spotify, including how to credit different artists on the same record.
 - The README pairs the released *Hit the Rim* film with its photo, study and a runnable dragonfly storyboard. The launcher now finds the checkout’s Python environment after setup.
 - The wildlife radar preserves iNaturalist annotation IDs, reports leaf condition and counts only identifiable observers. Photo review checks for a usable credit on CC BY assets, including previously saved files.

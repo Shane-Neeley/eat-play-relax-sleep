@@ -8,7 +8,7 @@ import unittest
 import wave
 from unittest.mock import patch
 
-from eprs.inaturalist_audio import download_inaturalist_sound
+from eprs.inaturalist_audio import _observation, _sound_record, download_inaturalist_sound
 from eprs.lineage import trace_audio_lineage, validate_external_audio_visibility
 from eprs.selection import select_audio
 from eprs.system import new_song, sha256
@@ -127,6 +127,29 @@ class INaturalistAudioTests(unittest.TestCase):
             selected_lineage = trace_audio_lineage(song, selected)
             self.assertEqual(len(selected_lineage["external_audio"]), 1)
             self.assertEqual(selected_lineage["external_audio"][0]["observation_id"], 168281317)
+
+    def test_protected_observation_hides_locality_date_and_observer_in_frozen_evidence(self):
+        row = json.loads(observation_payload())["results"][0]
+        row["taxon_geoprivacy"] = "obscured"
+        obs, sound = _sound_record(row, 744247)
+        self.assertTrue(all(obs[key] is None for key in ("place_guess", "contributor", "observed_on")))
+        self.assertEqual(sound["attribution"], row["sounds"][0]["attribution"])
+
+    def test_freeze_checks_requested_observation_id(self):
+        with patch("eprs.inaturalist_audio._sound_request", return_value=observation_payload()):
+            with self.assertRaisesRegex(ValueError, "different observation"):
+                _observation(123, "test", 10)
+
+    def test_cached_open_observation_cannot_supply_newly_withheld_details(self):
+        private = json.loads(observation_payload())
+        private["results"][0]["obscured"] = True
+        responses = [FakeResponse(observation_payload()), FakeResponse(tone_bytes()),
+                     FakeResponse(json.dumps(private).encode())]
+        with tempfile.TemporaryDirectory() as folder, patch("eprs.inaturalist_audio.urlopen", side_effect=responses):
+            song = new_song(Path(folder), "cached recording")
+            download_inaturalist_sound(168281317, song, "audition", sound_id=744247)
+            with self.assertRaisesRegex(ValueError, "now withheld"):
+                download_inaturalist_sound(168281317, song, "audition", sound_id=744247)
 
     def test_multiple_sounds_require_an_explicit_sound_id(self):
         with tempfile.TemporaryDirectory() as folder:

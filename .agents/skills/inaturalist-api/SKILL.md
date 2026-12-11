@@ -31,7 +31,9 @@ specificity; never insert it merely because it is available.
 
 ## Discover narrowly
 
-Run the bundled helper from the repository root. It makes one bounded API
+When iNaturalist Agent is installed, use its MCP tools or `inat-agent` CLI for public evidence. Use `get_observation` for a selected record and `find_media` to search for individual licensed sounds or photos. Keep the query URL, retrieval time, scientific name, identification grade, observation ID and asset ID. Keep the observer and the asset’s own attribution distinct. For a sound audition, `scripts/eprs inaturalist candidates TAXON_ID --song SONG --out notes/auditions` uses the installed plugin automatically and rechecks the selected recording at freeze time. See the [agent setup](https://github.com/Shane-Neeley/inaturalist-agent/blob/main/docs/setup.md).
+
+For a coordinate-and-radius search, run the bundled helper from the repository root. It makes one bounded API
 request and returns exact observation, photo, and sound IDs with each media
 item's own license and attribution.
 
