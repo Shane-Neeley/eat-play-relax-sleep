@@ -189,6 +189,14 @@ unavailable. Stop only for a concrete rights, privacy, authentication,
 platform, policy, missing-file or decode failure, and preserve the exact
 failure for the next run.
 
+Before closing a YouTube song release, check for a matching Short in the
+song folder and among the channel’s uploads, including private drafts.
+When both cuts are authorized for public release, publish them together.
+Reuse a matching upload after checking the cut and its credits. Track any
+standalone science Short separately. [Link the Short to the full song](VIDEO_DISTRIBUTION.md#give-the-short-a-destination)
+and verify public playback of both IDs. Save both URLs in the song’s release
+record, or flag the missing cut and the specific blocker.
+
 For releases, preregister one audience hypothesis and a comparable baseline.
 Review at 48 hours and seven days using watch duration, retention, traffic
 context and subscriber conversion. Small samples stay inconclusive. Do not

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The [song release checklist](docs/PRODUCER.md#schedulers-and-learning) now checks for a matching Short and verifies that viewers can reach the full song from it.
 - Animal auditions use the installed iNaturalist Agent to find recordings and keep the observation, ID confidence and sound credit with the shortlist.
 
 - The [album guide](albums/README.md#spotify-release-routes) covers a free route to Spotify, including how to credit different artists on the same record.
