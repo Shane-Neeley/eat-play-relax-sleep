@@ -7,10 +7,14 @@ from pathlib import Path
 import unittest
 
 from eprs.cli import parser
+from eprs.vgpu import MOTIF_IDS, render_vgpu
 from eprs.visuals import (
     PALETTES,
+    REMOTION_MOTIFS,
+    VISUALS_ROOT,
     _run_renderer,
     compile_prompt,
+    render_visual,
     validate_spec,
     write_prompt_score,
 )
@@ -124,6 +128,35 @@ class VisualPromptTests(unittest.TestCase):
         ])
         self.assertEqual(high_res.resolution, "1440p")
 
+    def test_motif_support_matches_renderer_sources(self):
+        svg = (VISUALS_ROOT / "src/SignalWorld.tsx").read_text()
+        overlays = re.findall(r'props.spec.motif === "([a-z-]+)"', svg)
+        self.assertCountEqual(REMOTION_MOTIFS, overlays)
+        types = (VISUALS_ROOT / "src/types.ts").read_text()
+        names = types.split("const VISUAL_MOTIFS = [")[1].split("]")[0]
+        self.assertCountEqual(REMOTION_MOTIFS, re.findall(r'"([a-z-]+)"', names))
+        shader = (VISUALS_ROOT / "vgpu-render.mjs").read_text()
+        ids = shader.split("const motifIds = {")[1].split("}")[0]
+        self.assertEqual(MOTIF_IDS, {key: int(value) for key, value in
+                                    re.findall(r'"([a-z-]+)": (\d+)', ids)})
+
+    def test_incompatible_motifs_report_the_required_renderer_before_processing_audio(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            audio = path / "audio.wav"
+            audio.touch()
+            for render, prompt, alternate in [
+                (render_visual, "dance floor", "vgpu"),
+                (render_vgpu, "pull me in", "remotion"),
+            ]:
+                score = write_prompt_score(prompt, "Test", 1, path / "score.json")
+                validate_spec(json.loads(score.read_text()), renderer=alternate)
+                with self.assertRaisesRegex(ValueError, "--renderer " + alternate):
+                    render(score, audio, path / "film.mp4")
+        shared = compile_prompt("paper score", "Test")
+        for backend in ("remotion", "vgpu"):
+            self.assertEqual(validate_spec(shared, renderer=backend), shared)
+
     def test_rejects_motif_the_renderer_would_silently_drop(self):
         candidate = compile_prompt("portal", "Test", 1)
         candidate["motif"] = "genre-lock"
@@ -163,7 +196,8 @@ class VisualPromptTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "time budget") as raised:
             _run_renderer(command, timeout_seconds=0.2)
         match = re.search(r"child=(\d+)", str(raised.exception))
-        self.assertIsNotNone(match)
+        if match is None:
+            self.fail("renderer did not report its child process")
         with self.assertRaises(ProcessLookupError):
             os.kill(int(match.group(1)), 0)
 

@@ -209,7 +209,27 @@ def _step_start(beat: Beat, index: int) -> float:
     return base
 
 
+def _check_render_destination(destination: Path, inputs: set[Path]) -> None:
+    """Preserve the score and its samples, including symlink and hardlink aliases."""
+    target = destination.resolve()
+    for source in inputs:
+        if target == source.resolve() or (
+            target.exists() and source.exists() and target.samefile(source)
+        ):
+            raise ValueError(f"Render output would overwrite a BeatScript input: {source}")
+
+
 def render(beat: Beat, output: str | Path) -> Path:
+    destination = Path(output)
+    base = beat.source.parent if beat.source else Path.cwd()
+    samples = {
+        track.options["sample"]: base / track.options["sample"]
+        for track in beat.tracks if "sample" in track.options
+    }
+    inputs = set(samples.values())
+    if beat.source is not None:
+        inputs.add(beat.source)
+    _check_render_destination(destination, inputs)
     tail = 1.4
     frame_count = int((beat.duration + tail) * SAMPLE_RATE)
     # Float arrays keep multi-minute renders memory-bounded.
@@ -221,10 +241,7 @@ def render(beat: Beat, output: str | Path) -> Path:
         options = track.options
         sample_data: list[float] | None = None
         if "sample" in options:
-            sample_path = Path(options["sample"])
-            if not sample_path.is_absolute() and beat.source:
-                sample_path = (beat.source.parent / sample_path).resolve()
-            sample_data, rate = _load_sample(sample_path, options)
+            sample_data, rate = _load_sample(samples[options["sample"]], options)
             sample_data = _resample(sample_data, rate)
         events = expanded_steps(track, beat.total_steps)
         for step_index, token in enumerate(events):
@@ -277,7 +294,8 @@ def render(beat: Beat, output: str | Path) -> Path:
     for l_value, r_value in zip(left, right):
         pcm.append(round(max(-1, min(1, l_value * scale)) * 32767))
         pcm.append(round(max(-1, min(1, r_value * scale)) * 32767))
-    destination = Path(output)
+    # An alias could have appeared during a long render.
+    _check_render_destination(destination, inputs)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(destination), "wb") as wav:
         wav.setnchannels(2)

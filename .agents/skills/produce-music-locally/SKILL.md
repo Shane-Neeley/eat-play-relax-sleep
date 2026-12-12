@@ -46,6 +46,21 @@ handoff, provenance, reviews, and delivery. Keep the music engine open: write or
 revise BeatScript, Python, JavaScript, Rust, FFmpeg graphs, live-code patches,
 DAW sessions, or other sources when they fit the idea.
 
+Before committing to an arrangement, compare actual renders with the
+[local comparison tools](../../../docs/RENDER_COMPARISON.md). For singing,
+[check the reference against the melody](../../../docs/VOICE_REFERENCE.md).
+Keep all automatic review off the speakers. Never change system volume.
+
+For a new production run `scripts/eprs produce status --summary`, then
+`scripts/eprs produce brief --key KEY --format song`. Choose `short`, `long`
+or `album` for those deliverables. Compare the suggested techniques, pockets
+and picture treatments against recent work. Keep explicit direction fixed,
+preserve the exploration seed and render two contrasting ideas to files.
+For an open visual prompt use `visual-prompt --explore`. For deliberate
+refinement preserve the approved choices. Use the [producer workflow](../../../docs/PRODUCER.md)
+to claim the run before rendering. Keep speakers silent. Review files directly
+with a listening-capable model when available.
+
 1. Locate the repository with `scripts/find_eprs.sh`, then read its `AGENTS.md`.
 2. For an existing song, open `NOW.md` first when present and run
    `scripts/eprs status SONG --verify` before consequential work.
@@ -195,7 +210,7 @@ Match validation to the deliverable:
 
 - Confirm files exist, open in the intended tool, and have the expected duration, channel layout, sample rate, bit depth, tempo or sync behavior, and start alignment where applicable.
 - Check for unintended clipping, truncation, missing media, broken references, phase or mono problems, sync drift, excessive silence, and export mistakes.
-- Listen when playback is available; otherwise ask the user to audition subjective qualities that measurements cannot establish.
+- Use file-based listening review. Report any perceptual questions that remain open without playing sound through the computer.
 - Compare against the user's brief and references without treating reference tracks as templates to copy.
 - Report exact output paths, formats, versions, important processing, unresolved creative choices, and any steps the user still needs to perform.
 

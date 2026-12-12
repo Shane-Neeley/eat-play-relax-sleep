@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from eprs.animal_presence import declaration, verify
+from eprs.animal_presence import _normalize_source_audit, declaration, verify
 from eprs.system import sha256
 
 
@@ -25,7 +25,7 @@ class AnimalPresenceTests(unittest.TestCase):
             'license':'fixture','license_url':'https://example.org/rights','raw_window_seconds':[0,2],
             'call_review': {'animal_audible': True, 'method': 'human-listening', 'description': 'Synthetic test attestation only'},
             'mix_review': {'animal_audible': True, 'method': 'human-listening', 'description': 'Synthetic test attestation only', 'master_sha256': sha256(self.source)}}))
-        self.value = {'required':True,'sources':[{'source':self.item(self.source),'review':self.item(self.review),
+        self.value: dict = {'required':True,'sources':[{'source':self.item(self.source),'review':self.item(self.review),
             'presence':{'source_start':.1,'master_start':.1,'duration':1}}]}
 
     def item(self,path):
@@ -72,6 +72,41 @@ class AnimalPresenceTests(unittest.TestCase):
             'source window was not independently verified' in warning
             for warning in result[0]['release_warnings']
         ))
+
+    def test_audit_identity_and_pending_or_rejected_source(self):
+        audit = {
+            'schema': 'eprs.inaturalist-source-audit/v1',
+            'decision': 'review-required', 'source_use_eligible': False,
+            'source': {**self.item(self.source), 'iNaturalist': {
+                'sha256': sha256(self.source), 'observation_url': 'https://example.org/test',
+                'license_code': 'cc-by',
+            }},
+            'candidate_regions': [{'start_seconds': 0, 'end_seconds': 2}],
+        }
+        normalized = _normalize_source_audit(audit, self.source, .1, 1)
+        self.assertIn('automated', normalized['reviewer'])
+        audit['reviewer'] = 'test reviewer'
+        self.assertEqual(_normalize_source_audit(audit, self.source, .1, 1)['reviewer'], 'test reviewer')
+        self.review.write_text(json.dumps(audit))
+        self.value['sources'][0]['review'] = self.item(self.review)
+        pending = verify(self.song, self.value, self.source)[0]
+        self.assertEqual(pending['audibility']['call']['status'], 'not-attested')
+        self.assertTrue(pending['release_warnings'])
+        audit['decision'] = 'reject'
+        self.review.write_text(json.dumps(audit))
+        self.value['sources'][0]['review'] = self.item(self.review)
+        with self.assertRaisesRegex(ValueError, 'source review rejected'):
+            verify(self.song, self.value, self.source)
+
+    def test_explicit_inaudibility_cannot_be_promoted_by_correlation(self):
+        initial = self.review.read_text()
+        for kind in ('call', 'mix'):
+            record = json.loads(initial)
+            record[kind + '_review']['animal_audible'] = False
+            self.review.write_text(json.dumps(record))
+            self.value['sources'][0]['review'] = self.item(self.review)
+            with self.assertRaisesRegex(ValueError, f'{kind} review rejected'):
+                verify(self.song, self.value, self.source)
 
     def test_quiet_correlated_copy_fails_audibility(self):
         quiet = self.song / 'quiet.wav'

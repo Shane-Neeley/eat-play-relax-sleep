@@ -91,7 +91,9 @@ def _visual_timings(song: Path, limit: int = 20) -> tuple[list[dict], list[str]]
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"{path.relative_to(song)}: {exc}")
             continue
-        if record.get("schema") != "eprs.visual-render/v1":
+        if not isinstance(record, dict) or record.get("schema") not in (
+            "eprs.visual-render/v1", "eprs.vgpu-render/v1"
+        ):
             continue
         performance = record.get("performance")
         duration = record.get("duration_seconds")
@@ -107,6 +109,7 @@ def _visual_timings(song: Path, limit: int = 20) -> tuple[list[dict], list[str]]
         timings.append({
             "path": str(path.relative_to(song)),
             "rendered_at": record.get("rendered_at"),
+            "renderer": "vgpu" if record["schema"] == "eprs.vgpu-render/v1" else "remotion",
             "quality": record.get("quality"),
             "media_seconds": duration,
             "elapsed_seconds": elapsed,
@@ -257,7 +260,7 @@ def format_performance_report(report: dict) -> str:
                 f"timing unavailable (legacy) / {media_label} media"
             )
             lines.append(
-                f"- {render['path']}: {timing_label} · {render.get('quality')}"
+                f"- {render['path']}: {timing_label} · {render.get('renderer', 'remotion')} · {render.get('quality')}"
             )
     agent_runs = report.get("recent_agent_runs", [])
     if agent_runs:

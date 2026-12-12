@@ -128,6 +128,44 @@ class INaturalistAudioTests(unittest.TestCase):
             self.assertEqual(len(selected_lineage["external_audio"]), 1)
             self.assertEqual(selected_lineage["external_audio"][0]["observation_id"], 168281317)
 
+    def test_cc_by_without_credit_stays_private_even_for_legacy_sidecars(self):
+        for credit in (None, " ", "(c) , some rights reserved (CC BY)", "Sound licensed CC-BY"):
+            with self.subTest(credit=credit), tempfile.TemporaryDirectory() as folder:
+                song = new_song(Path(folder), "credit")
+                payload = json.loads(observation_payload())
+                payload["results"][0]["sounds"][0].update(license_code="cc-by", attribution=credit)
+                response = json.dumps(payload).encode()
+                with patch("eprs.inaturalist_audio.urlopen", side_effect=[
+                    FakeResponse(response), FakeResponse(tone_bytes()), FakeResponse(response)
+                ]):
+                    path, sidecar, record = download_inaturalist_sound(168281317, song, "sound")
+                    self.assertEqual(record["rights"]["publication_status"], "attribution-required")
+                    # A pre-fix v1 claim must not survive re-check, even with original bytes.
+                    record["rights"].update(
+                        reference_only_until_cleared=False,
+                        publication_status="commercial-compatible-subject-to-attribution",
+                    )
+                    sidecar.write_text(json.dumps(record))
+                    _, _, reread = download_inaturalist_sound(168281317, song, "sound")
+                self.assertTrue(reread["rights"]["reference_only_until_cleared"])
+                lineage = trace_audio_lineage(song, path)
+                validate_external_audio_visibility(lineage, "private", "release")
+                with self.assertRaisesRegex(ValueError, "attribution-required"):
+                    validate_external_audio_visibility(lineage, "public", "release")
+                self.assertEqual(json.loads(sidecar.read_text()), record)
+
+    def test_named_cc_by_creator_and_cc0_are_still_eligible(self):
+        for license_code, credit in (("cc-by", "Field Recorder"), ("cc0", None)):
+            with self.subTest(license=license_code), tempfile.TemporaryDirectory() as folder:
+                song = new_song(Path(folder), "credit")
+                payload = json.loads(observation_payload())
+                payload["results"][0]["sounds"][0].update(license_code=license_code, attribution=credit)
+                with patch("eprs.inaturalist_audio.urlopen", side_effect=[
+                    FakeResponse(json.dumps(payload).encode()), FakeResponse(tone_bytes())
+                ]):
+                    path, _, _ = download_inaturalist_sound(168281317, song, "sound")
+                validate_external_audio_visibility(trace_audio_lineage(song, path), "public", "release")
+
     def test_protected_observation_hides_locality_date_and_observer_in_frozen_evidence(self):
         row = json.loads(observation_payload())["results"][0]
         row["taxon_geoprivacy"] = "obscured"

@@ -66,8 +66,28 @@ X’s public post view counter can include repeat views. Media Studio’s video 
 
 Leave optional AI labels off on YouTube and X for conventional EPRS releases. Base the upload decision on the actual audio and pictures in the final cut. Scoring MIDI, sampling Shane’s recorded voice, retiming captions, editing field photos and drawing a schematic are ordinary production techniques. Record vocal provenance separately, including whether a track is a performance, a sample, an own-voice narration or a generated sung lead. A private demo may use a different method from the public master.
 
-YouTube exempts cloning one’s own voice for voiceovers and dubs, and calls for disclosure when GenAI creates music that is the main focus or realistic scenes that never occurred. When a version needs disclosure, use an eligible conventional edit to honor Shane’s publishing preference. On X, preserve the context of real observations, archive recordings and illustrated mechanisms. [YouTube disclosure guidance](https://support.google.com/youtube/answer/14328491) · [X authenticity policy](https://help.x.com/en/rules-and-policies/authenticity)
+Use the [disclosure guide](PUBLICATION.md#ai-and-altered-content-labels) for
+each final cut, including a generated sung lead. On X, preserve the context
+of real observations, archive recordings and illustrated mechanisms.
+[X authenticity policy](https://help.x.com/en/rules-and-policies/authenticity)
+
+## Check where viewers came from
+
+Run the read-only report with an existing authorized Analytics token. Use
+the last returned day in `daily_row_bounds` when describing the window.
+
+```sh
+uv run scripts/youtube_analytics_report.py --start-date "$START" --end-date "$END" --formats
+```
+
+Read `by_format.totals` for views, engaged views, minutes watched, average
+duration, average percentage viewed and subscribers gained. For regular
+videos check `by_format.videoOnDemand` for `SHORTS_CONTENT_LINKS`. This is
+attributed traffic across the channel. It does not tell which link was clicked
+or how many viewers saw a given link. Check impressions and click-through in
+Studio before changing a thumbnail. Compare like durations and release ages.
+Keep unavailable rows separate from measured zeros.
 
 ## Release handoff
 
-Keep the exact cut and hash, source timecodes, post copy, title, poster, retimed SRT, source licenses, credits, synthetic-media disclosures and intended full-film URL together. Keep archive dates and species-recording provenance clear in the clip. Review a decoded playback at phone size and listen to the exported mix. After an authorized release, check identity, parent where applicable, captions, playback and destination. Save the platform ID and one observation in the existing release record. Reconcile an uncertain send before any retry. [Producer workflow](PRODUCER.md) · [Animal audio review](ANIMAL_AUDIO_RELEASE.md) · [Video delivery](VIDEO.md) · [Release packages](RELEASES.md)
+Keep the exact cut and hash, source timecodes, post copy, title, poster, retimed SRT, source licenses, credits and intended full-film URL together. Keep archive dates and species-recording provenance clear in the clip. Check the final audio and picture against the disclosure guide. Review a decoded playback at phone size and listen to the exported mix. After an authorized release, check identity, parent where applicable, captions, playback and destination. Save the platform ID and one observation in the existing release record. Reconcile an uncertain send before any retry. [Producer workflow](PRODUCER.md) · [Animal audio review](ANIMAL_AUDIO_RELEASE.md) · [Video delivery](VIDEO.md) · [Release packages](RELEASES.md)

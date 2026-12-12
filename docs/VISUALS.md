@@ -33,6 +33,24 @@ scripts/eprs visual-prompt \
 
 This deterministic compiler is a starting assistant, not an art director. Agents should refine the resulting `eprs.visual/v1` JSON using the supplied prompt, [visual brief](../templates/visual-brief.md), and listening notes. The original prompt stays in the score.
 
+Use `visual-prompt --explore` when the look is open. An animal or instrument
+alone leaves room for different worlds, palettes and motion. Name a world
+or palette in the prompt to keep it. For a new field story, ask explicitly for
+an atlas if needed and replace every example label before delivery. Read
+`seed` from the score and pass it back with `--explore --seed SEED` to replay.
+Without `--explore` the original prompt rules and default seed stay in force.
+
+Use `visual-render --orientation portrait` with either renderer for a native
+vertical canvas. Remotion lays out at 1080 × 1920 and scales drafts to
+540 × 960. Use it for photo scores and inspect crops, titles and credits
+on the actual portrait frames. The `--resolution` switch is specific to vgpu.
+
+Choose `--renderer vgpu` for shader motifs such as `floor-pulse` and
+`mountain-river-light`, or `--renderer remotion` for SVG overlays such as
+`pull-me-in` and `octopus-ink`. An incompatible motif stops before rendering
+and names a compatible choice. Each new render keeps its own inputs under
+`build/visuals/`. Find the filename in the sidecar's `renderer_props` field.
+
 Four built-in worlds are intentionally orthogonal:
 
 - `portal`: depth, machinery, threshold, feedback echoes.

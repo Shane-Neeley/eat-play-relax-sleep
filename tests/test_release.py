@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-import shutil
 import tempfile
 import unittest
 
@@ -11,10 +10,18 @@ from eprs.publication import prepare_publication_handoff
 from eprs.release import _assemble_youtube_description, package_release
 from eprs.session import create_recording_session
 from eprs.system import new_song, sha256, song_status
-from tests.test_delivery import _ffmpeg_has_filter, lossless_master
+from tests.test_delivery import lossless_master, title_cards_available
 
 
 class ReleaseDescriptionTests(unittest.TestCase):
+    def test_thumbnail_credit_is_preserved_once_with_or_without_authored_heading(self):
+        photo = "A. Birder — iNaturalist photo (CC-BY): https://www.inaturalist.org/observations/1"
+        for base in ["Song", "Song\n## Credits:\nMusic team", f"Song\nCredits\n{photo}"]:
+            description = _assemble_youtube_description(base, "", "Generator", photo)
+            self.assertEqual(description.count(photo), 1)
+            self.assertEqual(description.count("Credits"), 1)
+            self.assertNotIn("Chapters", description)
+
     def test_appends_only_missing_chapter_and_credit_sections(self):
         chapters = "0:00 Opening\n0:10 Middle\n0:20 Closing"
         credits = "EPRS — original production"
@@ -45,10 +52,7 @@ class ReleaseDescriptionTests(unittest.TestCase):
         )
 
 
-@unittest.skipUnless(
-    shutil.which("ffmpeg") and shutil.which("ffprobe") and _ffmpeg_has_filter("drawtext"),
-    "FFmpeg with drawtext required for release-video fixtures",
-)
+@unittest.skipUnless(title_cards_available(), "FFmpeg, FFprobe and either drawtext or Pillow required")
 class ReleaseTests(unittest.TestCase):
     def _approved_media(self, root: Path, song: Path) -> tuple[Path, Path]:
         master = lossless_master(root, song)
@@ -148,6 +152,31 @@ class ReleaseTests(unittest.TestCase):
         spec.write_text(json.dumps(score))
         return spec
 
+    def test_disclosure_travels_with_the_exact_release_and_handoff(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Cut decisions")
+            master, video = self._approved_media(root, song)
+            spec = self._spec(root, song, master, video)
+            score = json.loads(spec.read_text())
+            field = "contains_synthetic_media"
+            packages = set()
+            for value in (True, False):
+                score["youtube"][field] = value
+                spec.write_text(json.dumps(score))
+                dest, manifest = package_release(spec, song)
+                packages.add(dest)
+                self.assertIs(json.loads(manifest.read_text())["recipe"]["youtube"][field], value)
+                self.assertIs(json.loads((dest / "youtube-metadata.json").read_text())[field], value)
+                handoff = prepare_publication_handoff(song, dest)
+                self.assertIs(json.loads(handoff.read_text())["recipe"]["metadata"][field], value)
+            self.assertEqual(len(packages), 2)
+            for value in ("false", None, 1):
+                score["youtube"][field] = value
+                spec.write_text(json.dumps(score))
+                with self.assertRaisesRegex(ValueError, field):
+                    package_release(spec, song)
+
     def test_packages_approved_media_without_mutating_or_publishing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -171,6 +200,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(sha256(artifact_path), artifact["sha256"])
             metadata = json.loads((destination / "youtube-metadata.json").read_text())
             self.assertEqual(metadata["visibility_intent"], "private")
+            self.assertNotIn("contains_synthetic_media", metadata)
             self.assertFalse(metadata["uploaded"])
             self.assertIn("not been uploaded", (destination / "HANDOFF.md").read_text())
             self.assertEqual(package_release(spec, song), (destination, manifest_path))

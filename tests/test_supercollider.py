@@ -10,6 +10,15 @@ SCLANG = shutil.which("sclang") or "/Applications/SuperCollider.app/Contents/Mac
 
 
 class SuperColliderTests(unittest.TestCase):
+    def test_rejects_live_scores_before_launch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "live.scd"
+            for code in ("s.boot; score.recordNRT()", "{ SinOsc.ar(440) }.play; // recordNRT",
+                         '"recordNRT".postln;', "s.waitForBoot({}); score.recordNRT()"):
+                source.write_text(code)
+                with self.assertRaisesRegex(ValueError, "offline recordNRT"):
+                    render(source, source.with_suffix(".wav"), executable="never-launch")
+
     def test_preserves_existing_output_and_rejects_invalid_input(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)

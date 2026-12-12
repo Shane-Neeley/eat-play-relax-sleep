@@ -23,10 +23,12 @@ From the repository root:
 npm --prefix visuals run three-atlas:preview
 ```
 
-Open the local URL printed by the server. A score and vGPU control file can be selected with URL parameters:
+Open the local URL printed at startup. To preview your own files, select
+them at launch from the repository root. The server exposes only the viewer,
+examples, selected score, controls and verified chapter images.
 
-```text
-http://127.0.0.1:PORT/visuals/three-atlas/index.html?score=/songs/my-release/visual.json&controls=/songs/my-release/video.controls.json
+```sh
+node visuals/three-atlas/server.mjs --score songs/my-release/visual.json --controls songs/my-release/video.controls.json
 ```
 
 Without `controls`, the preview uses a quiet neutral signal. It does not analyze or play the audio itself.

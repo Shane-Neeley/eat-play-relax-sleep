@@ -6,21 +6,25 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 from eprs.delivery import approve_youtube_video, render_youtube
 from eprs.context import build_agent_context, render_agent_context_markdown
+from eprs.inaturalist_photo import download_inaturalist_photo
 from eprs.master import approve_master, render_master
 from eprs.mix import render_mix, review_mix
 from eprs.publication import prepare_publication_handoff, verify_publication_handoff
 from eprs.release import package_release
 from eprs.system import new_song, sha256, song_status
 from eprs.youtube_assets import (
+    _chapters,
     create_youtube_asset_bundle,
     review_youtube_asset_bundle,
     verify_youtube_asset_bundle,
 )
-from tests.test_delivery import _ffmpeg_has_filter
+from tests.test_delivery import title_cards_available
+from tests.test_inaturalist_photo import FakeResponse, observation_payload
 
 
 def _tone(path: Path, seconds: float = 31.2) -> None:
@@ -39,9 +43,9 @@ def _tone(path: Path, seconds: float = 31.2) -> None:
         wav.writeframes(samples.tobytes())
 
 
-def _approved_video(root: Path, song: Path) -> tuple[Path, Path]:
+def _approved_video(root: Path, song: Path, seconds: float = 31.2) -> tuple[Path, Path]:
     source = song / "code" / "generated-fixture.wav"
-    _tone(source)
+    _tone(source, seconds)
     mix_spec = root / "mix.json"
     mix_spec.write_text(json.dumps({
         "schema": "eprs.mix/v1",
@@ -52,7 +56,7 @@ def _approved_video(root: Path, song: Path) -> tuple[Path, Path]:
             "role": "generated test tone",
             "intent": "Technical fixture, not a performance.",
             "path": str(source.relative_to(song)),
-            "duration_seconds": 31.2,
+            "duration_seconds": seconds,
         }],
     }))
     mix, _ = render_mix(mix_spec, song)
@@ -91,11 +95,58 @@ def _thumbnail(path: Path) -> None:
     ], check=True)
 
 
-@unittest.skipUnless(
-    shutil.which("ffmpeg") and shutil.which("ffprobe") and _ffmpeg_has_filter("drawtext"),
-    "FFmpeg with drawtext required for title-card fixtures",
-)
+class ChapterTests(unittest.TestCase):
+    def test_omission_must_be_explicit_and_less_than_thirty_seconds(self):
+        self.assertEqual(_chapters([], 29.99), [])
+        for chapters, duration in [(None, 15), ([], 30), ([{"start_seconds": 0, "title": "One"}], 12)]:
+            with self.assertRaisesRegex(ValueError, "3 to 100"):
+                _chapters(chapters, duration)
+
+
+@unittest.skipUnless(title_cards_available(), "FFmpeg, FFprobe and either drawtext or Pillow required")
 class YouTubeAssetTests(unittest.TestCase):
+    def test_short_cut_preserves_thumbnail_credit_without_chapter_artifact(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Short asset fixture")
+            master, video = _approved_video(root, song, 12.0)
+            image = song / "visuals" / "thumbnail.jpg"
+            _thumbnail(image)
+            responses = [FakeResponse(observation_payload()), FakeResponse(image.read_bytes())]
+            with patch("eprs.inaturalist_photo.urlopen", side_effect=responses):
+                photo, _, _ = download_inaturalist_photo(390608319, song, "thumbnail")
+            spec = root / "youtube-assets.json"
+            spec.write_text(json.dumps({
+                "schema": "eprs.youtube-assets/v1", "title": "Short", "intent": "Caption a short cut.",
+                "approved_video": str(video.relative_to(song)), "accessibility_note": "Check tone timing.",
+                "thumbnail": {"path": str(photo.relative_to(song.resolve())), "alt_text": "Test card", "review_question": "Legible?"},
+                "captions": [{"language": "en", "label": "English", "completeness_note": "Test tone",
+                              "cues": [{"start_seconds": 0, "end_seconds": 11.9, "text": "[Tone]"}]}],
+                "chapters": [],
+            }))
+            destination, manifest = create_youtube_asset_bundle(spec, song)
+            self.assertFalse((destination / "chapters.txt").exists())
+            review_youtube_asset_bundle(song, destination, "Technical fixture for a cut without chapters.")
+            release_spec = root / "release.json"
+            release_spec.write_text(json.dumps({
+                "schema": "eprs.release/v1", "title": "Short", "intent": "Offline handoff test.",
+                "approved_master": str(master.relative_to(song)), "approved_video": str(video.relative_to(song)),
+                "youtube_assets": str(manifest.relative_to(song.resolve())),
+                "credits": [{"name": "Generator", "role": "Test tone"}], "rights_note": "Test only.",
+                "youtube": {"title": "Short", "description": "Fixture\n\n## Credits\nMusic team"},
+            }))
+            final, _ = package_release(release_spec, song)
+            handoff = prepare_publication_handoff(song, final)
+            _, record = verify_publication_handoff(song, handoff)
+            metadata = record["recipe"]["metadata"]
+            self.assertNotIn("chapters", metadata)
+            self.assertNotIn("Chapters", metadata["description"])
+            self.assertIn("Music team", metadata["description"])
+            self.assertIn("Field Photographer", metadata["description"])
+            self.assertIn("https://www.inaturalist.org/observations/390608319", metadata["description"])
+            self.assertEqual([item["role"] for item in record["recipe"]["upload_assets"]],
+                             ["asset bundle", "thumbnail", "captions"])
+
     def test_reviewed_assets_flow_through_final_and_offline_handoff(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

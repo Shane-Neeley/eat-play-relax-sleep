@@ -17,7 +17,9 @@ Hugging Face TTS/singing checkpoint or Shane's explicitly authorized cloned
 voice, kept outside the public repository. Melodic clone performances use the
 EPRS autotune path with preserved raw audio and settings. Record the model or
 clone provenance, checkpoint/source hash, version, license, consent boundary,
-and the actual YouTube disclosure decision. Samantha references in older
+and local release notes (per [PUBLICATION.md](PUBLICATION.md), do not flip
+YouTube's altered/synthetic-content flag or X AI labels for ordinary EPRS
+classical/synth productions). Samantha references in older
 retrospectives are historical exceptions, not current options. The detailed
 release gate is [VOICE_POLICY.md](VOICE_POLICY.md).
 

@@ -111,6 +111,75 @@ test('a zero baseline and hidden sites do not imply a mortality multiplier or a 
   assert.ok(lead.caveats.some((c) => c.includes('same animal')));
 });
 
+test('scout redacts sensitive observations including the related media examples', async (t) => {
+  const sound = { id: 1, file_url: 'https://example.org/1.mp3', file_content_type: 'audio/mpeg', license_code: 'cc0' };
+  const sample = { ...obs(100, TAXA[0]), sounds: [sound] };
+  t.mock.method(globalThis, 'fetch', async () => ({
+    ok: true, json: async () => ({ total_results: 1, results: [sample] }),
+  }));
+  for (const flags of [{ taxon: { ...TAXA[0], threatened: true } }, { coordinates_obscured: true }, { sensitive: true }]) {
+    Object.assign(sample, { taxon: TAXA[0], coordinates_obscured: false, sensitive: false }, flags);
+    const r = await InatScout.run({ profiles: ['oregon'], detectors: ['oddity'], oddityTerms: ['leucistic'], delayMs: 0, until: '2026-12-09' });
+    const [lead] = r.leads;
+    assert.equal(lead.sample.obscured, true);
+    for (const key of ['lat', 'lng', 'place', 'description', 'user', 'observed_on', 'created_on']) assert.equal(lead.sample[key], null);
+    assert.equal(lead.metrics.observed_on, null);
+    assert.equal(lead.photo_seeds.examples[0].place, null);
+    assert.equal(lead.sound_seeds.examples[0].place, null);
+    assert.doesNotMatch(InatScout.toMarkdown(r), /Somewhere|feeder|2026-12-05/);
+  }
+});
+
+test('sound examples require visible credited media and do not count observation matches as recordings', async (t) => {
+  const sound = { id: 10, file_url: 'https://example.org/1.mp3', file_content_type: 'audio/mpeg', license_code: 'cc-by', attribution: 'Field Recordist' };
+  const rejected = [
+    { hidden: true }, { attribution: '' }, { attribution: 'Sound licensed CC-BY' }, { license_code: 'cc-by-nc' },
+    { file_url: 'http://example.org/file' }, { file_url: null }, { file_content_type: 'image/png' },
+  ].map((changes, i) => ({ ...sound, id: i + 1, ...changes }));
+  const sample = { ...obs(100, TAXA[0]), sounds: rejected };
+  t.mock.method(globalThis, 'fetch', async () => ({
+    ok: true, json: async () => ({ total_results: 42, results: [sample] }),
+  }));
+  const scout = () => InatScout.run({ profiles: ['oregon'], detectors: ['oddity'], oddityTerms: ['leucistic'], delayMs: 0, until: '2026-12-09' });
+  const empty = await scout();
+  assert.deepEqual(empty.leads[0].sound_seeds, { matching_observations: 42, reusable_recordings: 0, examples: [] });
+  assert.match(InatScout.toMarkdown(empty), /42 observations matched .*no checked example/);
+  sample.sounds.push(sound);
+  const r = await scout();
+  const seeds = r.leads[0].sound_seeds;
+  assert.equal(seeds.reusable_recordings, 1);
+  assert.match(InatScout.toMarkdown(r), /42 observations matched .*\[sound 10\].*Field Recordist/);
+  // Archived reports omitted visibility and used reusable_recordings for the query count.
+  delete seeds.matching_observations;
+  seeds.reusable_recordings = 42;
+  assert.doesNotMatch(InatScout.toMarkdown(r), /42 CC0|\[sound 10\]/);
+});
+
+test('seasonal leads use the advertised month even across year boundaries', async (t) => {
+  const sample = { ...obs(100, TAXA[0]), observed_on: '2026-12-30' };
+  const starts = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = new URL(url);
+    const p = u.searchParams;
+    if (p.has('d1')) starts.push(p.get('d1'));
+    const results = u.pathname.endsWith('species_counts')
+      ? [{ taxon: TAXA[0], count: p.has('month') ? (p.has('d2') ? 0 : 1) : 100 }]
+      : u.pathname.endsWith('histogram') ? { month_of_year: { 1: 1, 12: 99 } } : [sample];
+    return { ok: true, json: async () => ({ results }) };
+  });
+  const scout = () => InatScout.run({ profiles: ['oregon'], detectors: ['off_season', 'off_season_flowering'], delayMs: 0, until: '2027-01-02' });
+  assert.equal((await scout()).leads.length, 0);
+  sample.observed_on = '2027-01-01';
+  const r = await scout();
+  assert.equal(r.leads.length, 2);
+  assert.ok(starts.length > 0 && starts.every((date) => date === '2027-01-01'));
+  for (const lead of r.leads) {
+    assert.match(lead.title, /in January.*before 2027/);
+    assert.equal(lead.metrics.window, '2027-01-01..2027-01-02');
+    assert.match(lead.links.query, /d1=2027-01-01/);
+  }
+});
+
 test('one HTTP 429 stops further requests across the run', async (t) => {
   const transport = t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 429 }));
   const r = await InatScout.run({ profiles: ['oregon', 'world'], delayMs: 0 });

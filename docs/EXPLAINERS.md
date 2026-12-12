@@ -37,6 +37,24 @@ eprs explainer render plan.json --renderer scenes.py --output build/pond.mp4
 eprs explainer render plan.json --renderer scenes.py --voice voice.wav --output build/pond-spoken.mp4
 ```
 
+## Show the real observation
+
+Show what the animal or plant really looks like with real, credited
+observation photos. An animation can explain a mechanism, but it can't teach
+what an organism looks like. When the clue is a field mark, show it on real
+photos, side by side if two species are involved, and keep each photo on screen
+long enough to read the credit. Include music in the finished film.
+
+For a stripe identification, let viewers compare the mark on photographs
+before a drawing shows where to look. Time the answer to the song.
+
+Use CC0 or CC BY photos (query with `photo_license=cc0,cc-by`). Keep the photo
+ID, observation URL, attribution, license and retrieval date with the story's
+evidence, show the credit on screen, and repeat it in the description. CC BY-NC,
+CC BY-ND and all-rights-reserved photos need the observer's written permission
+first. Ask through iNaturalist only with approval, and save the reply
+with the evidence. Keep uncleared material out of the video and album art.
+
 ## Export an editable browser storyboard
 
 ```sh

@@ -18,6 +18,27 @@ shows the fungus. A high-speed study supplies the sequence for the animation.
 The first audiovisual model review flagged the cord as easy to miss. The
 middle frame shows the magnified view added for phone screens. [Field report](https://www.inaturalist.org/observations/418957797) · [Photograph and rights](https://commons.wikimedia.org/wiki/File:Cyathus_striatus_64981207.jpg) · [High-speed study](https://pubmed.ncbi.nlm.nih.gov/24119409/) · [Editing guide](docs/VIDEO_DISTRIBUTION.md)
 
+## Bring your own voice
+
+Record one line spoken and sung in a few comfortable registers. EPRS can
+check which melody notes the recording sustains, prepare a timed reference
+for a consented local singing model and keep raw and tuned takes separate.
+The [one-minute recording guide](docs/VOICE_REFERENCE.md) includes a silent
+pitch check. Your voice, transcript and model files stay outside Git.
+
+## Ask an agent for a different take
+
+```sh
+./scripts/eprs produce status --summary
+./scripts/eprs produce brief --key tide-pool --format short
+./scripts/eprs produce brief --key tide-pool --format long --seed 42
+```
+
+Compare three sketch proposals against recent work. Swap in `--format album`
+for a record. Save the seed and chosen idea, then render contrasting takes.
+[Producer workflow](docs/PRODUCER.md) · [Compare finished sound and pictures
+locally](docs/RENDER_COMPARISON.md) · [Find credited wildlife audio](docs/ANIMAL_AUDIO_RELEASE.md)
+
 **Try an editable example.** From the checkout with Python 3.11 or newer,
 export the 15-beat dragonfly storyboard. The HTML runs locally. Open the
 file with `#preview` at the end of its address to step through the beats and

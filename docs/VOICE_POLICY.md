@@ -18,10 +18,10 @@ When a release needs a voice, use one of these routes instead:
 Every voice-bearing candidate must preserve the raw cue, rendered/tuned cue,
 model or clone provenance, checkpoint/source hash, version, license, consent
 boundary, exact settings, and review decision. Do not imitate a named artist
-or present a cloned voice as one. If the final media contains a generative TTS,
-singing, or cloned voice, apply YouTube's altered/synthetic-content disclosure
-according to the actual asset; deterministic DSP or autotune alone does not
-trigger that setting.
+or present a cloned voice as one. Keep the evidence in local EPRS release records. Check the finished
+performance against [the disclosure guide](PUBLICATION.md#ai-and-altered-content-labels).
+A sung clone and a spoken dub can require different decisions. See the
+[one-minute recording and pitch check](VOICE_REFERENCE.md) before rendering.
 
 Older EPRS notes and releases may accurately mention macOS Samantha because
 they predate this rule. Those references are archival history only and must

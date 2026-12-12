@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -18,6 +17,11 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from eprs.singing_score import phrase_placements, validate_score
 from eprs.voice_cache import PhraseCache, runtime_digest
+
+
+def _stamp(path: Path):
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 def main():
@@ -36,8 +40,13 @@ def main():
     parser.add_argument("--device", default="mps")
     parser.add_argument("--steps", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20260905)
+    parser.add_argument("--auto-shift", action="store_true", help="Allow SoulX automatic octave/key alignment to the reference.")
+    parser.add_argument("--pitch-shift", type=int, default=0, help="Explicit semitone shift passed to SoulX (default: 0).")
     parser.add_argument("--phrase-cache", type=Path, help="Private local cache; verified WAVs only")
     args = parser.parse_args()
+    inputs = {name: getattr(args, name) for name in ("model", "config", "reference", "reference_score", "score")}
+    before = {name: _stamp(path) for name, path in inputs.items()}
+    score_hash = runtime_digest(args.score)
     score = json.loads(args.score.read_text())
     reference_score = json.loads(args.reference_score.read_text())
     validate_score(score)
@@ -56,7 +65,7 @@ def main():
     from soulxsinger.utils.data_processor import DataProcessor
     from soulxsinger.utils.file_utils import load_config
 
-    config = load_config(str(args.config))
+    config = load_config(args.config)
     rate = int(config.audio.sample_rate)
     reference_info = sf.info(args.reference)
     if (
@@ -75,19 +84,12 @@ def main():
         "reference_score": runtime_digest(args.reference_score),
         "runtime": runtime_digest(args.runtime), "runner": runtime_digest(Path(__file__)),
         "torch": torch.__version__, "device": args.device, "steps": args.steps,
+        "auto_shift": args.auto_shift, "pitch_shift": args.pitch_shift,
     }
     model = None
-    processor = DataProcessor(
-        config.audio.hop_size,
-        rate,
-        str(args.runtime / "soulxsinger/utils/phoneme/phone_set.json"),
-        args.device,
-    )
-    reference = processor.process(
-        copy.deepcopy(reference_score[0]), str(args.reference)
-    )
     args.output.mkdir(parents=True)
     waves = []
+    pending = []
     timings = []
     for i, segment in enumerate(score):
         phrase_started = perf_counter()
@@ -101,11 +103,18 @@ def main():
             print(f"Reused phrase {i + 1}/{len(score)}", flush=True)
             continue
         if model is None:
+            processor = DataProcessor(
+                config.audio.hop_size,
+                rate,
+                str(args.runtime / "soulxsinger/utils/phoneme/phone_set.json"),
+                args.device,
+            )
+            reference = processor.process(copy.deepcopy(reference_score[0]), str(args.reference))
             model = build_model(str(args.model), config, args.device)
         torch.manual_seed(args.seed + i)
         data = {
             "prompt": reference,
-            "target": processor.process(copy.deepcopy(segment), None),
+            "target": processor.process(copy.deepcopy(segment)),
         }
         with torch.inference_mode():
             wave = (
@@ -114,8 +123,8 @@ def main():
                     control="score",
                     n_steps=args.steps,
                     cfg=config.infer.cfg,
-                    auto_shift=False,
-                    pitch_shift=0,
+                    auto_shift=args.auto_shift,
+                    pitch_shift=args.pitch_shift,
                 )
                 .squeeze()
                 .cpu()
@@ -125,7 +134,7 @@ def main():
             raise ValueError("Model returned invalid audio")
         sf.write(args.output / f"phrase-{i:02}.wav", wave, rate, subtype="FLOAT")
         if cache:
-            cache.write(key, wave, rate)
+            pending.append((key, wave))
         waves.append(wave)
         timings.append({"index": i, "cache_hit": hit, "seconds": perf_counter()-phrase_started})
         print(f"Saved phrase {i + 1}/{len(score)}", flush=True)
@@ -135,23 +144,28 @@ def main():
         merged[start : start + len(wave)] += wave
     sf.write(args.output / "vocal.wav", merged, rate, subtype="FLOAT")
 
-    def digest(path):
-        return hashlib.file_digest(Path(path).open("rb"), "sha256").hexdigest()
-
+    # Reuse the exact input hashes bound to cache keys. Avoid reading a multi-GB
+    # checkpoint again and reject an input replaced during a render.
+    if any(_stamp(path) != before[name] for name, path in inputs.items()):
+        raise RuntimeError("Input changed during singing render. Keep this take unverified.")
+    if cache:
+        for key, wave in pending:
+            cache.write(key, wave, rate)
     receipt = {
         "schema": "eprs.soulx-render/v2",
         "model": "Soul-AILab/SoulX-Singer",
-        "model_sha256": digest(args.model),
-        "reference_sha256": digest(args.reference),
-        "reference_score_sha256": digest(args.reference_score),
-        "score_sha256": digest(args.score),
-        "config_sha256": digest(args.config),
-        "output_sha256": digest(args.output / "vocal.wav"),
+        "model_sha256": identity["model"],
+        "reference_sha256": identity["reference"],
+        "reference_score_sha256": identity["reference_score"],
+        "score_sha256": score_hash,
+        "config_sha256": identity["config"],
+        "output_sha256": runtime_digest(args.output / "vocal.wav"),
         "steps": args.steps,
         "seed": args.seed,
         "device": args.device,
         "control": "score",
-        "pitch_shift": 0,
+        "auto_shift": args.auto_shift,
+        "pitch_shift": args.pitch_shift,
         "sample_rate": rate,
         "consent": True,
         "assembly": "additive; all generated samples retained",

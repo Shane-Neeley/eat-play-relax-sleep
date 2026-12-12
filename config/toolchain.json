@@ -247,7 +247,7 @@
       "kind": "command-set",
       "required": false,
       "commands": [
-        {"name": "qwen-tts-demo", "version_args": ["--version"]}
+        {"name": "qwen-tts-demo", "project_executable": ".eprs-local/qwen3-tts/bin/qwen-tts-demo"}
       ],
       "capabilities": ["local_voice_generation", "reference_voice_cloning"],
       "install_hints": {
@@ -256,11 +256,33 @@
       }
     },
     {
+      "id": "soulx_singer",
+      "label": "SoulX-Singer local score-conditioned singing",
+      "kind": "project-path",
+      "required": false,
+      "paths": ["scripts/render_soulx.py"],
+      "required_files": [
+        ".eprs-local/SoulX-Singer/cli/inference.py",
+        ".eprs-local/SoulX-Singer/soulxsinger/utils/phoneme/phone_set.json",
+        ".eprs-local/SoulX-Singer/pretrained_models/SoulX-Singer/config.yaml",
+        ".eprs-local/SoulX-Singer/pretrained_models/SoulX-Singer/model.pt"
+      ],
+      "capabilities": ["score_conditioned_singing"],
+      "install_hints": {
+        "default": "See docs/VOICE_REFERENCE.md. Check the isolated Torch runtime and consent before rendering."
+      }
+    },
+    {
       "id": "cutetts",
       "label": "CuteTTS compact local consented voice clone",
       "kind": "project-path",
       "required": false,
       "paths": ["scripts/cutetts_voice.py"],
+      "required_files": [
+        ".eprs-local/CuteTTS/model/CuteTTS/weights/tts/model.safetensors",
+        ".eprs-local/CuteTTS/model/CuteTTS/weights/speaker_encoder/model.safetensors",
+        ".eprs-local/CuteTTS/model/CuteTTS/weights/audio_vae/model.safetensors"
+      ],
       "capabilities": ["local_voice_generation", "reference_voice_cloning"],
       "install_hints": {
         "Darwin": "Clone the official OPPO-Mente-Lab/CuteTTS repository and download its base checkpoint into ignored `.eprs-local` paths, install it in an isolated Python 3.12 environment, and use the project runner with an explicitly consented local reference.",
@@ -273,6 +295,10 @@
       "kind": "project-path",
       "required": false,
       "paths": [".eprs-local/raon-opentts-env/bin/python"],
+      "required_files": [
+        ".eprs-local/raon-opentts/checkpoints/Raon-OpenTTS-1B/model_520000.pt",
+        ".eprs-local/raon-opentts/pretrained_models/tts-hifigan-libritts-16kHz/generator.ckpt"
+      ],
       "capabilities": ["local_voice_generation", "reference_voice_cloning"],
       "install_hints": {
         "Darwin": "Use an isolated Python 3.10+ environment under `.eprs-local/raon-opentts-env`, clone the official Raon-OpenTTS checkout under `.eprs-local/raon-opentts`, install its dependencies, download the 1B checkpoint and 16 kHz HiFi-GAN vocoder, and review the CC-BY-NC-4.0 model terms before use.",

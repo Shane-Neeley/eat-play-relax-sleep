@@ -28,6 +28,46 @@ def tiny_wav(path: Path):
 
 
 class SystemTests(unittest.TestCase):
+    def test_model_requires_weights_in_addition_to_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = root / "tools.json"
+            registry.write_text(json.dumps({
+                "schema": "eprs.toolchain/v1",
+                "tools": [{"id": "voice", "kind": "project-path", "paths": ["run.py"],
+                           "required_files": ["model.pt"], "capabilities": ["sing"]}],
+            }))
+            (root / "run.py").touch()
+            with patch("eprs.system.PROJECT_ROOT", root):
+                for weights in (None, b"", b"fixture"):
+                    if weights is not None:
+                        (root / "model.pt").write_bytes(weights)
+                    report = doctor(registry)
+                    self.assertEqual(report["capabilities"]["sing"], bool(weights))
+                    self.assertEqual(report["tools"][0]["missing_files"], [] if weights else ["model.pt"])
+                    self.assertEqual(bool(report["adapters"]["voice"]), bool(weights))
+
+    def test_project_executable_discovery_never_runs_a_local_program(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = root / "tools.json"
+            command = {"name": "eprs-test-voice", "project_executable": "bin/model"}
+            value = {"schema": "eprs.toolchain/v1", "tools": [
+                {"id": "voice", "kind": "command-set", "commands": [command]}
+            ]}
+            registry.write_text(json.dumps(value))
+            executable = root / "bin" / "model"
+            executable.parent.mkdir()
+            executable.write_text("#!/bin/sh\nexit 1\n")
+            executable.chmod(0o700)
+            with patch("eprs.system.PROJECT_ROOT", root), patch("subprocess.run") as run:
+                self.assertTrue(doctor(registry)["tools"][0]["available"])
+                run.assert_not_called()
+            command["version_args"] = ["--version"]
+            registry.write_text(json.dumps(value))
+            with self.assertRaisesRegex(ValueError, "discovery-only"):
+                load_toolchain(registry)
+
     def test_toolchain_registry_drives_actionable_doctor_report(self):
         registry = load_toolchain()
         self.assertEqual(registry["schema"], "eprs.toolchain/v1")

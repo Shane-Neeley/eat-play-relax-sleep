@@ -233,6 +233,10 @@ def _captions(value: object, duration: float) -> list[dict]:
 
 
 def _chapters(value: object, duration: float) -> list[dict]:
+    # Under 30 seconds it is impossible to fit three ten-second chapters.
+    # Require an explicit empty list so a missing field is still an error.
+    if value == [] and duration < 30:
+        return []
     if not isinstance(value, list) or len(value) < 3 or len(value) > 100:
         raise ValueError("YouTube assets chapters must contain 3 to 100 entries")
     result = []
@@ -257,7 +261,7 @@ def _chapters(value: object, duration: float) -> list[dict]:
             "title": title,
         })
         previous = start_value
-    if duration - result[-1]["start_seconds"] < 10:
+    if previous is None or duration - previous < 10:
         raise ValueError("YouTube assets final chapter must be at least 10 seconds long")
     return result
 
@@ -375,13 +379,14 @@ def create_youtube_asset_bundle(spec: str | Path, song: str | Path) -> tuple[Pat
                 "path": name,
                 "sha256": sha256(caption_path),
             })
-        chapters_path = temporary / "chapters.txt"
-        chapters_path.write_text(_chapter_text(chapters), encoding="utf-8")
-        artifacts.append({
-            "role": "chapters",
-            "path": chapters_path.name,
-            "sha256": sha256(chapters_path),
-        })
+        if chapters:
+            chapters_path = temporary / "chapters.txt"
+            chapters_path.write_text(_chapter_text(chapters), encoding="utf-8")
+            artifacts.append({
+                "role": "chapters",
+                "path": chapters_path.name,
+                "sha256": sha256(chapters_path),
+            })
         record = {
             "schema": YOUTUBE_ASSET_BUNDLE_SCHEMA,
             "bundle_id": bundle_id,
@@ -514,7 +519,7 @@ def verify_youtube_asset_bundle(
     if recipe.get("captions") != normalized_captions or recipe.get("chapters") != normalized_chapters:
         raise ValueError("YouTube asset bundle timing recipe is not normalized")
     artifacts = record.get("artifacts")
-    if not isinstance(artifacts, list) or len(artifacts) < 3:
+    if not isinstance(artifacts, list) or len(artifacts) < 2:
         raise ValueError("YouTube asset bundle artifacts are incomplete")
     role_counts: dict[str, int] = {}
     caption_languages: set[str] = set()
@@ -542,17 +547,18 @@ def verify_youtube_asset_bundle(
             if not isinstance(language, str) or language.casefold() in caption_languages:
                 raise ValueError("YouTube asset bundle caption artifact language is invalid")
             caption_languages.add(language.casefold())
-    if role_counts.get("thumbnail") != 1 or role_counts.get("chapters") != 1:
-        raise ValueError("YouTube asset bundle requires one thumbnail and one chapter artifact")
+    if role_counts.get("thumbnail") != 1 or role_counts.get("chapters", 0) != int(bool(normalized_chapters)):
+        raise ValueError("YouTube asset bundle thumbnail or chapter artifacts do not match its recipe")
     captions = recipe.get("captions")
     if not isinstance(captions, list) or role_counts.get("captions") != len(captions):
         raise ValueError("YouTube asset bundle caption artifacts do not match its recipe")
     thumbnail_artifact, thumbnail_copy = artifact_by_role["thumbnail"][0]
     if thumbnail_artifact.get("sha256") != thumbnail["source"]["sha256"]:
         raise ValueError("YouTube asset bundle thumbnail copy does not match its source")
-    chapter_artifact, chapter_path = artifact_by_role["chapters"][0]
-    if chapter_path.read_text(encoding="utf-8") != _chapter_text(normalized_chapters):
-        raise ValueError("YouTube asset bundle chapter text does not match its recipe")
+    if normalized_chapters:
+        _, chapter_path = artifact_by_role["chapters"][0]
+        if chapter_path.read_text(encoding="utf-8") != _chapter_text(normalized_chapters):
+            raise ValueError("YouTube asset bundle chapter text does not match its recipe")
     caption_artifacts = {
         artifact["language"].casefold(): (artifact, artifact_path)
         for artifact, artifact_path in artifact_by_role["captions"]

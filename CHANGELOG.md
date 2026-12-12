@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Get three contrasting ideas for a Short, full song or album. Save a seed to revisit the same draw. Render vertical or landscape video with Remotion.
+- Compare a sung melody with your own recording before making a local voice clone. Check recent cuts for familiar sounds and pictures without playing them aloud.
+- Check how many regular video views came through Shorts links. Build title cards even when FFmpeg lacks text support.
+- Wildlife discovery can sample a different page and shuffle eligible recordings. Checks catch missing credits and mismatched observations before release.
+- Studio stops queued notes immediately. Parallel renders keep their inputs separate, and Three Atlas previews serve only the files they need.
+- Protect beat scores and samples from accidental overwrites. Carry the AI use decision for each cut through the YouTube handoff.
+
 - The [song release checklist](docs/PRODUCER.md#schedulers-and-learning) now checks for a matching Short and verifies that viewers can reach the full song from it.
 - Animal auditions use the installed iNaturalist Agent to find recordings and keep the observation, ID confidence and sound credit with the shortlist.
 

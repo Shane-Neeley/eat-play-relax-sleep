@@ -98,13 +98,19 @@ def _assemble_youtube_description(
     description: str,
     chapter_text: str,
     credit_text: str,
+    photo_credit: str = "",
 ) -> str:
     """Append reviewed chapter and credit blocks only when the author omitted them."""
     blocks = [description.rstrip()]
-    if not _has_description_section(description, "Chapters"):
+    if chapter_text and not _has_description_section(description, "Chapters"):
         blocks.append(f"Chapters\n{chapter_text}")
     if not _has_description_section(description, "Credits"):
+        if photo_credit and photo_credit not in description and photo_credit not in credit_text:
+            credit_text += f"\n{photo_credit}"
         blocks.append(f"Credits\n{credit_text}")
+    elif photo_credit and photo_credit not in description:
+        # An authored credits heading doesn't prove the thumbnail was credited.
+        blocks.append(photo_credit)
     return "\n\n".join(blocks)
 
 
@@ -168,6 +174,12 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
         raise ValueError("release requires youtube metadata")
     youtube_title = _text(youtube, "title")
     description = _text(youtube, "description")
+    disclosure = {}
+    if "contains_synthetic_media" in youtube:
+        flag = youtube["contains_synthetic_media"]
+        if not isinstance(flag, bool):
+            raise ValueError("youtube.contains_synthetic_media must be true or false")
+        disclosure["contains_synthetic_media"] = flag
     visibility = youtube.get("visibility_intent", "private")
     if visibility not in VISIBILITY_INTENTS:
         raise ValueError("release YouTube visibility_intent must be private, unlisted, or public")
@@ -193,7 +205,7 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
     session_matches = recording_session_matches(song_path, raw_paths)
     clearance_records = _clearances(score.get("clearances"), song_path)
     credit_names = {credit["name"].casefold() for credit in credits}
-    clearance_evidence = []
+    clearance_evidence: list[dict] = []
     coverage_index: dict[tuple[str, str], list[tuple[dict, dict]]] = {}
     for clearance_path, clearance in clearance_records:
         coverage = approved_clearance_coverage(clearance, visibility)
@@ -314,6 +326,7 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             "path": str(asset_manifest.relative_to(song_path.resolve())),
             "sha256": sha256(asset_manifest),
             "bundle_id": asset_bundle["bundle_id"],
+            **({"chapters_omitted": True} if not asset_bundle["recipe"]["chapters"] else {}),
             "artifacts": [
                 {
                     key: artifact[key]
@@ -343,8 +356,13 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             "description": description,
             "tags": tags,
             "visibility_intent": visibility,
+            **disclosure,
             **(
-                {"description_assembly": DESCRIPTION_ASSEMBLY_POLICY}
+                {"description_assembly": (
+                    "append-missing-sections-and-photo-credit/v2"
+                    if asset_bundle["recipe"]["thumbnail"].get("iNaturalist_source")
+                    else DESCRIPTION_ASSEMBLY_POLICY
+                )}
                 if asset_bundle is not None else {}
             ),
         },
@@ -396,7 +414,7 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             copied_quality_digest = sha256(copied_quality)
             if copied_quality_digest != sources["creative_quality"]["sha256"]:
                 raise RuntimeError("FINAL creative quality copy verification failed")
-        copied_asset_artifacts = []
+        copied_asset_artifacts: list[dict] = []
         if asset_manifest is not None and asset_bundle is not None:
             asset_dir = temporary / "youtube-assets"
             asset_dir.mkdir()
@@ -435,7 +453,7 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
         asset_metadata = {}
         if asset_bundle is not None:
             chapter_copy = next(
-                item for item in copied_asset_artifacts if item["source_role"] == "chapters"
+                (item for item in copied_asset_artifacts if item["source_role"] == "chapters"), None
             )
             thumbnail_copy_record = next(
                 item for item in copied_asset_artifacts if item["source_role"] == "thumbnail"
@@ -443,7 +461,7 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             caption_copy_records = [
                 item for item in copied_asset_artifacts if item["source_role"] == "captions"
             ]
-            chapter_text = chapter_copy["path"].read_text(encoding="utf-8").strip()
+            chapter_text = chapter_copy["path"].read_text(encoding="utf-8").strip() if chapter_copy else ""
             credit_text = "\n".join(
                 f"{credit['name']} — {credit['role']}"
                 + (f" ({credit['note']})" if credit["note"] else "")
@@ -451,17 +469,18 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             )
             thumbnail_recipe = asset_bundle["recipe"]["thumbnail"]
             natural_history_source = thumbnail_recipe.get("iNaturalist_source")
+            photo_credit = ""
             if isinstance(natural_history_source, dict):
                 photo_credit = (
                     f"{natural_history_source['attribution']} — iNaturalist photo "
                     f"({natural_history_source['license_code'].upper()}): "
                     f"{natural_history_source['observation_url']}"
                 )
-                credit_text = f"{credit_text}\n{photo_credit}" if credit_text else photo_credit
             upload_description = _assemble_youtube_description(
                 description,
                 chapter_text,
                 credit_text,
+                photo_credit,
             )
             asset_metadata = {
                 "asset_bundle": {
@@ -487,13 +506,14 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
                     }
                     for item in caption_copy_records
                 ],
-                "chapters": {
+                "accessibility_note": asset_bundle["recipe"]["accessibility_note"],
+            }
+            if chapter_copy:
+                asset_metadata["chapters"] = {
                     "path": str((destination / "youtube-assets" / chapter_copy["path"].name).relative_to(song_path)),
                     "sha256": chapter_copy["sha256"],
                     "entries": asset_bundle["recipe"]["chapters"],
-                },
-                "accessibility_note": asset_bundle["recipe"]["accessibility_note"],
-            }
+                }
         _verify_youtube_text(youtube_title, upload_description, tags)
         metadata_file = temporary / "youtube-metadata.json"
         metadata_file.write_text(json.dumps({
@@ -501,6 +521,7 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             "description": upload_description,
             "tags": tags,
             "visibility_intent": visibility,
+            **disclosure,
             **asset_metadata,
             "uploaded": False,
             "published": False,
@@ -525,11 +546,13 @@ def package_release(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             if asset_bundle is not None else
             "- No reviewed YouTube publishing-asset bundle was selected for this package."
         )
+        decision = ("yes" if disclosure["contains_synthetic_media"] else "no") if disclosure else "unreviewed"
         notes_file.write_text(
             f"# {title}\n\n{intent}\n\n## Credits\n\n{credit_lines}\n\n"
             f"## Rights note\n\n{rights_note}\n\n"
             f"## Recording clearances\n\n{clearance_lines}\n\n"
             f"## YouTube publishing assets\n\n{asset_lines}\n\n"
+            f"AI use for this cut is marked **{decision}**. Verify the decision before upload.\n\n"
             "## Publication\n\nThis package was prepared locally. It has not been uploaded or published.\n"
         )
         artifacts = []

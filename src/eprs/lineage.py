@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .inaturalist_audio import publication_status_for_license
+from .inaturalist_audio import sound_rights
 from .system import load_song_manifest, sha256
 
 
@@ -158,7 +158,6 @@ def trace_audio_lineage(song: str | Path, artifact: str | Path) -> dict:
                 or not isinstance(rights, dict)
                 or not isinstance(rights.get("publication_status"), str)
                 or rights.get("license_code") != sound.get("license_code")
-                or rights.get("publication_status") != publication_status_for_license(sound.get("license_code"))
             ):
                 raise ValueError(f"iNaturalist audio provenance is invalid: {relative}")
             external[relative] = {
@@ -174,7 +173,7 @@ def trace_audio_lineage(song: str | Path, artifact: str | Path) -> dict:
                 "sound_url": sound["url"],
                 "license_code": sound.get("license_code"),
                 "attribution": sound.get("attribution"),
-                "publication_status": rights["publication_status"],
+                "publication_status": sound_rights(sound, saved=rights)["publication_status"],
             }
             return
         fields = SOURCE_FIELDS.get(schema)

@@ -16,7 +16,7 @@
 //
 // See docs/FIELD_SCOUT.md for what each detector means and what it cannot show.
 (() => {
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const API = 'https://api.inaturalist.org/v1';
   const WEB = 'https://www.inaturalist.org/observations';
   const DAY = 86400000;
@@ -147,7 +147,8 @@
   }
 
   function hiddenLocation(o) {
-    return Boolean(o.obscured) || [o.geoprivacy, o.taxon_geoprivacy].some((v) => v === 'private' || v === 'obscured');
+    return Boolean(o.sensitive || o.obscured || o.coordinates_obscured || o.taxon?.threatened)
+      || [o.geoprivacy, o.taxon_geoprivacy].some((v) => v != null && v !== 'open');
   }
 
   function obsInfo(o) {
@@ -283,7 +284,9 @@
     const { c, cfg } = ctx;
     const until = new Date(ctx.until);
     const month = until.getUTCMonth() + 1;
-    const d1 = iso(until.getTime() - (cfg.days - 1) * DAY);
+    // The headline, evidence and comparison month must cover the same days.
+    const monthStart = Date.UTC(until.getUTCFullYear(), month - 1, 1);
+    const d1 = iso(Math.max(monthStart, until.getTime() - (cfg.days - 1) * DAY));
     const d2 = iso(until);
     const term = flowering ? { term_id: 12, term_value_id: 13 } : {};
     const base = { ...areaParams(p), ...RG, ...term };
@@ -300,7 +303,7 @@
       const total = all.get(r.taxon.id);
       const m = inMonth.get(r.taxon.id);
       const pm = priorMonth.get(r.taxon.id);
-      if (total < minBase) continue;
+      if (total < minBase || !m) continue;
       const share = m / total;
       if (share <= ctx.th.offSeasonShare || pm === 0) flagged.push({ r, total, m, pm, share });
     }
@@ -311,14 +314,16 @@
       const hist = await c.get('/observations/histogram', { ...base, taxon_id: f.r.taxon.id, interval: 'month_of_year' });
       const h = (hist.results && hist.results.month_of_year) || {};
       const peak = Object.entries(h).sort((a, b) => b[1] - a[1])[0];
-      const obs = await sampleObs(c, { ...base, taxon_id: f.r.taxon.id, d1, d2 }, 10);
+      const obs = (await sampleObs(c, { ...base, taxon_id: f.r.taxon.id, d1, d2 }, 10))
+        .filter((o) => o.observed_on >= d1 && o.observed_on <= d2);
+      if (!obs.length) continue;
       const t = taxonInfo(f.r.taxon);
       const verb = flowering ? 'flowering' : 'recorded';
       const first = f.pm === 0;
       leads.push(makeLead(ctx, p, kind, t, pickSample(obs), {
         strength: first ? 0.95 : clamp(Math.log10(1 / Math.max(f.share, 0.0005)) / 3) * clamp(f.r.count / 3 + 0.4),
         title: first
-          ? `${name(t)} ${verb} in ${MONTHS[month - 1]}: no earlier ${MONTHS[month - 1]} research-grade records in ${p.label} among ${f.total}`
+          ? `${name(t)} ${verb} in ${MONTHS[month - 1]}: no ${MONTHS[month - 1]} research-grade records in ${p.label} before ${until.getUTCFullYear()} among ${f.total}`
           : `${name(t)} ${verb} in ${MONTHS[month - 1]}: only ${round(100 * f.share, 1)}% of ${f.total} ${p.label} records fall in this month (peak: ${peak ? MONTHS[Number(peak[0]) - 1] : '?'})`,
         metrics: { window: `${d1}..${d2}`, count: f.r.count, month_all_years: f.m, month_before_this_year: f.pm, all_time: f.total, share_in_month: round(f.share, 4), month_of_year: h },
         caveats: [
@@ -468,7 +473,7 @@
         key: `oddity:${o.id}`,
         strength: 0.35 + clamp((o.faves_count || 0) / 25, 0, 0.4) + (o.quality_grade === 'research' ? 0.1 : 0),
         title: `Observer describes a ${term} ${name(t)} (${info.place || p.label})`,
-        metrics: { term, faves: o.faves_count || 0, quality: o.quality_grade, observed_on: info.observed_on },
+        metrics: { term, faves: o.faves_count || 0, quality: o.quality_grade, observed_on: info.obscured ? null : info.observed_on },
         caveats: ['This is the observer\'s description, not a community finding. Lighting and wear often mimic color mutations.'],
         checks: ['Read the full write-up and comments.', 'Ask an expert or compare with documented cases before saying the term on screen.'],
         links: { query: webUrl({ ...base, q: term, search_on: 'description', d1 }) },
@@ -508,7 +513,7 @@
       leads.push(makeLead(ctx, p, 'rare_record', t, info, {
         strength: strength + clamp((o.faves_count || 0) / 40, 0, 0.2),
         title,
-        metrics: { prior_research_grade: n, last_prior: lastPrior, gap_years: gapYears === null ? null : round(gapYears, 1), inat_total: t.inat_total, faves: o.faves_count || 0 },
+        metrics: { prior_research_grade: n, last_prior: info.obscured ? null : lastPrior, gap_years: gapYears === null ? null : round(gapYears, 1), inat_total: t.inat_total, faves: o.faves_count || 0 },
         caveats: ['Rarely recorded on iNaturalist often means rarely photographed or hard to identify, not rare in nature.'],
         checks: ['Check GBIF and the literature for the true record history.', 'Confirm identifiers are specialists for this group.'],
         links: { query: webUrl({ taxon_id: t.id, quality_grade: 'research' }) },
@@ -528,9 +533,28 @@
       key: x.key || `${detector}:${taxon ? taxon.id : 'none'}:${p.id}`,
       detector, profile: p.id, area: p.label,
       score: round(x.strength * evidence * hook * p.weight, 3),
-      title: x.title, taxon, sample, metrics: x.metrics,
+      title: x.title, taxon, metrics: x.metrics,
+      // Keep dates and logins available for aggregate observer-day statistics only.
+      sample: sample?.obscured ? { ...sample, user: null, observed_on: null, created_on: null } : sample,
       caveats: x.caveats || [], checks: x.checks || [], links: x.links || {},
     };
+  }
+
+  function compatibleCredit(license, attribution) {
+    if (license === 'cc0') return true;
+    const credit = typeof attribution === 'string' ? attribution.trim() : '';
+    const template = /^(?:Attribution not supplied by iNaturalist|no rights reserved|(?:(?:\(c\)|©)\s*)?,?\s*(?:some rights reserved\s*)?(?:(?:photo|sound) licensed\s+)?\(?cc[- ]by(?: 4\.0)?\)?)$/i;
+    return license === 'cc-by' && Boolean(credit) && !template.test(credit);
+  }
+
+  function usableSound(s) {
+    if (!s || s.hidden || !Number.isSafeInteger(s.id) || s.id <= 0
+        || !s.file_content_type?.startsWith('audio/') || !compatibleCredit(s.license_code, s.attribution)) return false;
+    try {
+      return new URL(s.file_url).protocol === 'https:';
+    } catch {
+      return false;
+    }
   }
 
   async function enrichSounds(ctx, leads) {
@@ -538,11 +562,16 @@
     for (const l of animals.slice(0, ctx.cfg.enrichSounds)) {
       try {
         const res = await ctx.c.get('/observations', { taxon_id: l.taxon.id, sounds: 'true', sound_license: 'cc0,cc-by', ...RG, per_page: 3, order_by: 'votes', order: 'desc' });
-        l.sound_seeds = {
-          reusable_recordings: res.total_results || 0,
-          examples: (res.results || []).flatMap((o) => (o.sounds || []).filter((s) => ['cc0', 'cc-by'].includes(s.license_code))
-            .slice(0, 1).map((s) => ({ observation: `https://www.inaturalist.org/observations/${o.id}`, sound_id: s.id, file: s.file_url, license: s.license_code, attribution: s.attribution, place: hiddenLocation(o) ? null : o.place_guess }))),
-        };
+        const examples = [];
+        for (const o of res.results || []) {
+          const s = (o.sounds || []).find(usableSound);
+          if (s) examples.push({
+            observation: `https://www.inaturalist.org/observations/${o.id}`, sound_id: s.id,
+            file: s.file_url, license: s.license_code, attribution: s.attribution,
+            place: hiddenLocation(o) ? null : o.place_guess,
+          });
+        }
+        l.sound_seeds = { matching_observations: res.total_results || 0, reusable_recordings: examples.length, examples };
       } catch (e) {
         if (e.throttled) throw e;
         if (e.budget) break;
@@ -552,22 +581,15 @@
 
   // Videos should show the real organism. Prefer the lead's own photo when its
   // license allows reuse; otherwise find CC0/CC BY photos of the same taxon.
-  function reusablePhoto(license, attribution) {
-    if (license === 'cc0') return true;
-    const credit = typeof attribution === 'string' ? attribution.trim() : '';
-    const licenseOnly = /^(?:(?:\(c\)|©)\s*)?,?\s*(?:some rights reserved\s*)?(?:photo licensed\s+)?\(?cc[- ]by\)?$/i;
-    return license === 'cc-by' && Boolean(credit) && !licenseOnly.test(credit);
-  }
-
   async function enrichPhotos(ctx, leads) {
     for (const l of leads.filter((x) => x.taxon).slice(0, ctx.cfg.enrichPhotos)) {
-      const own = Boolean(l.sample?.photo && reusablePhoto(l.sample.photo_license, l.sample.photo_attribution));
+      const own = Boolean(l.sample?.photo && compatibleCredit(l.sample.photo_license, l.sample.photo_attribution));
       try {
         const res = await ctx.c.get('/observations', { taxon_id: l.taxon.id, photo_license: 'cc0,cc-by', ...RG, per_page: 3, order_by: 'votes', order: 'desc' });
         l.photo_seeds = {
           own_photo_reusable: own,
           reusable_photos: res.total_results || 0,
-          examples: (res.results || []).flatMap((o) => (o.photos || []).filter((ph) => !ph.hidden && ph.url && reusablePhoto(ph.license_code, ph.attribution)).slice(0, 1)
+          examples: (res.results || []).flatMap((o) => (o.photos || []).filter((ph) => !ph.hidden && ph.url && compatibleCredit(ph.license_code, ph.attribution)).slice(0, 1)
             .map((ph) => ({ observation: `https://www.inaturalist.org/observations/${o.id}`, photo_id: ph.id, url: (ph.url || '').replace('/square.', '/large.'), license: ph.license_code, attribution: ph.attribution, place: hiddenLocation(o) ? null : o.place_guess }))),
         };
       } catch (e) {
@@ -655,13 +677,16 @@
       if (l.taxon && l.taxon.wiki) links.push(`[wikipedia](${l.taxon.wiki})`);
       if (links.length) L.push(`Links: ${links.join(' · ')}`);
       if (l.photo_seeds) {
-        const ex = l.photo_seeds.examples.find((ph) => reusablePhoto(ph.license, ph.attribution));
-        const own = l.sample?.photo && reusablePhoto(l.sample.photo_license, l.sample.photo_attribution);
+        const ex = l.photo_seeds.examples.find((ph) => compatibleCredit(ph.license, ph.attribution));
+        const own = l.sample?.photo && compatibleCredit(l.sample.photo_license, l.sample.photo_attribution);
         L.push(`Photo: ${own ? 'example photo has compatible license and credit information' : 'example photo needs a rights check'} · ${l.photo_seeds.reusable_photos} observations matched the CC0/CC BY filter${ex ? ` · e.g. [photo ${ex.photo_id}](${ex.observation}) ${ex.attribution || ''}` : ''}`);
       }
       if (l.sound_seeds) {
-        const ex = l.sound_seeds.examples[0];
-        L.push(`Song seed: ${l.sound_seeds.reusable_recordings} CC0/CC BY recordings${ex ? ` · e.g. [sound ${ex.sound_id}](${ex.observation}) ${ex.license} ${ex.attribution || ''}` : ''}`);
+        // Earlier reports counted observations as sounds and did not check visibility.
+        const seeds = l.sound_seeds;
+        const matches = seeds.matching_observations ?? seeds.reusable_recordings;
+        const ex = seeds.matching_observations != null && seeds.examples.find((s) => compatibleCredit(s.license, s.attribution));
+        L.push(`Song seed: ${matches} observations matched the CC0/CC BY filter${ex ? ` · e.g. [sound ${ex.sound_id}](${ex.observation}) ${ex.license} ${ex.attribution || ''}` : ' · no checked example'}`);
       }
       L.push('');
     });

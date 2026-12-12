@@ -96,6 +96,20 @@ def daily_row_bounds(report: dict[str, Any]) -> dict[str, str | None]:
     return {"first": min(dates, default=None), "last": max(dates, default=None)}
 
 
+def format_queries(start: str, end: str) -> dict[str, dict[str, Any]]:
+    """Use the platform's classification, including Shorts longer than one minute."""
+    queries = {
+        "totals": query_parameters(start, end, VIDEO_METRICS, dimensions="creatorContentType")
+    }
+    for kind in ("shorts", "videoOnDemand"):
+        query = query_parameters(
+            start, end, "views,estimatedMinutesWatched", dimensions="insightTrafficSourceType"
+        )
+        query["filters"] = f"creatorContentType=={kind}"
+        queries[kind] = query
+    return queries
+
+
 def _load_credentials(token_path: Path):
     """Load an existing token, refusing to silently re-authorize it."""
     try:
@@ -131,6 +145,7 @@ def run_report(
     token_path: Path,
     *,
     retention_videos: list[str] | None = None,
+    formats: bool = False,
 ) -> dict[str, Any]:
     """Fetch summary, daily, per-video, and optional single-video retention rows."""
     try:
@@ -155,6 +170,10 @@ def run_report(
         summary = service.reports().query(**summary_query).execute()
         daily = service.reports().query(**daily_query).execute()
         videos = service.reports().query(**video_query).execute()
+        by_format = {}
+        if formats:
+            for name, query in format_queries(start_date, end_date).items():
+                by_format[name] = service.reports().query(**query).execute()
         retention = {
             video_id: service.reports()
             .query(**retention_query_parameters(start_date, end_date, video_id))
@@ -172,6 +191,7 @@ def run_report(
         "summary": summary,
         "daily": daily,
         "daily_row_bounds": daily_row_bounds(daily),
+        **({"by_format": by_format} if formats else {}),
         "videos": videos,
         "retention": retention,
     }
@@ -182,6 +202,10 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--start-date", required=True, type=_iso_date)
     command.add_argument("--end-date", required=True, type=_iso_date)
     command.add_argument("--token", default=os.getenv("YOUTUBE_TOKEN", str(DEFAULT_TOKEN)))
+    command.add_argument(
+        "--formats", action="store_true",
+        help="add format totals and separate Shorts and regular video traffic sources",
+    )
     command.add_argument(
         "--retention-video",
         action="append",
@@ -204,6 +228,7 @@ def main() -> None:
             args.end_date,
             Path(args.token).expanduser(),
             retention_videos=args.retention_video,
+            formats=args.formats,
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc

@@ -15,12 +15,14 @@ from tests.test_delivery import lossless_master
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
 class DistributionTests(unittest.TestCase):
-    def _clearance(self, root: Path, song: Path) -> Path:
+    def _clearance(
+        self, root: Path, song: Path, *, decision: str = "named", credit: str = "Fixture Artist"
+    ) -> Path:
         raw = next((song / "recordings" / "raw").rglob("*.wav"))
         session_spec = root / "session.json"
         session_spec.write_text(json.dumps({
             "schema": "eprs.recording-session/v1",
-            "title": "Public fixture session",
+            "title": f"Public fixture session {decision}",
             "intent": "Bind the exact performer and take to distribution rights.",
             "captured_at": "2026-08-09",
             "tempo_or_time_reference": "Fixture tone; no grid asserted.",
@@ -55,7 +57,7 @@ class DistributionTests(unittest.TestCase):
             "participants": [{
                 "id": "fixture-artist", "decision": "approved", "confirmed_by": "Fixture Artist",
                 "confirmed_at": "2026-08-09", "permission_note": "Public fixture use confirmed.",
-                "credit_decision": "named", "credit": "Fixture Artist",
+                "credit_decision": decision, "credit": credit,
             }],
         }))
         return create_recording_clearance(clearance_spec, song)
@@ -120,6 +122,48 @@ class DistributionTests(unittest.TestCase):
             self.assertEqual(status["inventory"]["distribution_packages"], 1)
             self.assertEqual(status["inventory"]["invalid_releases"], 0)
             self.assertEqual(status["attention"], [])
+
+    def test_public_credit_must_match_each_linked_session(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Public credits")
+            master = lossless_master(root, song)
+            approve_master(song, master, "Approved fixture for distribution tests.")
+            spec = self._spec(root, song, master, self._artwork(song), self._clearance(root, song))
+            record = json.loads(spec.read_text())
+            # The artist and copyright fields still name the approved performer.
+            record["credits"] = [{"name": "Other Writer", "role": "writer"}]
+            spec.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "clearance-approved wording: Fixture Artist"):
+                package_distribution(spec, song)
+
+            group = self._clearance(root, song, decision="collective", credit="Fixture Ensemble")
+            record["clearances"].append(str(group.relative_to(song.resolve())))
+            record["credits"].append({"name": "fixture ARTIST", "role": "performer"})
+            spec.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "clearance-approved wording: Fixture Ensemble"):
+                package_distribution(spec, song)
+            self.assertFalse(list((song / "FINAL").glob("*-dsp-*")))
+
+            record["credits"].append({"name": "Fixture Ensemble", "role": "chorus"})
+            spec.write_text(json.dumps(record))
+            package, manifest = package_distribution(spec, song)
+            self.assertEqual(json.loads((package / "metadata.json").read_text())["credits"], record["credits"])
+            self.assertEqual(len(json.loads(manifest.read_text())["recipe"]["recording_coverage"]), 2)
+
+    def test_anonymous_performer_does_not_require_public_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Private performer")
+            master = lossless_master(root, song)
+            approve_master(song, master, "Approved fixture for distribution tests.")
+            clearance = self._clearance(root, song, decision="anonymous", credit="")
+            spec = self._spec(root, song, master, self._artwork(song), clearance)
+            record = json.loads(spec.read_text())
+            record["credits"] = [{"name": "Other Writer", "role": "writer"}]
+            spec.write_text(json.dumps(record))
+            package, _ = package_distribution(spec, song)
+            self.assertEqual(json.loads((package / "metadata.json").read_text())["credits"], record["credits"])
 
     def test_refuses_unconfirmed_rights_and_small_artwork(self):
         with tempfile.TemporaryDirectory() as folder:

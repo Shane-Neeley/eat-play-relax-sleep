@@ -65,7 +65,9 @@ def _date(value: object, key: str) -> str | None:
         raise ValueError(f"distribution {key} must use YYYY-MM-DD") from exc
 
 
-def _public_recording_clearance(song: Path, master: Path, values: object) -> tuple[dict, list[Path]]:
+def _public_recording_clearance(
+    song: Path, master: Path, values: object, credits: list[dict]
+) -> tuple[dict, list[Path]]:
     """Require public clearance for every session-linked raw recording in the master."""
     lineage = trace_audio_lineage(song, master)
     validate_external_audio_visibility(lineage, "public", "distribution")
@@ -84,6 +86,7 @@ def _public_recording_clearance(song: Path, master: Path, values: object) -> tup
         for take_id, take in approved_clearance_coverage(record, "public").items():
             coverage.setdefault((record["session"]["path"], take_id), []).append((path, record, take))
 
+    credit_names = {item["name"].casefold() for item in credits}
     resolved = []
     used: set[Path] = set()
     for raw_path in sorted(raw_paths):
@@ -92,31 +95,45 @@ def _public_recording_clearance(song: Path, master: Path, values: object) -> tup
             raise ValueError(
                 f"distribution raw recording requires a verified recording session and public clearance: {raw_path}"
             )
-        accepted = None
+        # The same recording can have multiple sessions with distinct performers.
+        # As in release packaging, each linked take needs its own coverage.
         for candidate in candidates:
+            missing_names: set[str] = set()
             for clearance_path, clearance, take in coverage.get(
                 (candidate["session_path"], candidate["take_id"]), []
             ):
-                participants = take["participants"]
-                if all(
-                    isinstance(participants.get(participant_id), dict)
-                    and participants[participant_id].get("decision") == "approved"
-                    for participant_id in candidate["participant_ids"]
+                participants = [
+                    take["participants"].get(pid) for pid in candidate["participant_ids"]
+                ]
+                if not all(
+                    isinstance(person, dict) and person.get("decision") == "approved"
+                    for person in participants
                 ):
-                    accepted = {
-                        "raw_path": raw_path,
-                        "session_path": candidate["session_path"],
-                        "take_id": candidate["take_id"],
-                        "clearance_id": clearance["clearance_id"],
-                        "clearance_path": str(clearance_path.relative_to(song.resolve())),
-                    }
-                    used.add(clearance_path.resolve())
-                    break
-            if accepted:
+                    continue
+                missing = {
+                    person["credit"] for person in participants
+                    if person["credit_decision"] in {"named", "collective"}
+                    and person["credit"].casefold() not in credit_names
+                }
+                if missing:
+                    missing_names.update(missing)
+                    continue
+                resolved.append({
+                    "raw_path": raw_path,
+                    "session_path": candidate["session_path"],
+                    "take_id": candidate["take_id"],
+                    "clearance_id": clearance["clearance_id"],
+                    "clearance_path": str(clearance_path.relative_to(song.resolve())),
+                })
+                used.add(clearance_path.resolve())
                 break
-        if not accepted:
-            raise ValueError(f"distribution requires approved public clearance for raw recording: {raw_path}")
-        resolved.append(accepted)
+            else:
+                if missing_names:
+                    raise ValueError(
+                        "distribution credits do not include clearance-approved wording: "
+                        + ", ".join(sorted(missing_names))
+                    )
+                raise ValueError(f"distribution requires approved public clearance for raw recording: {raw_path}")
     unused = [str(path.relative_to(song.resolve())) for path, _ in records if path.resolve() not in used]
     if unused:
         raise ValueError(f"distribution clearance does not cover a used take: {', '.join(unused)}")
@@ -194,7 +211,7 @@ def package_distribution(spec: str | Path, song: str | Path) -> tuple[Path, Path
     if score.get("lyrics") is not None:
         lyrics = _relative_file(song_path, score.get("lyrics"), "lyrics")
     clearance_evidence, clearance_paths = _public_recording_clearance(
-        song_path, master, score.get("clearances")
+        song_path, master, score.get("clearances"), credits
     )
     metadata = {
         "title": title,

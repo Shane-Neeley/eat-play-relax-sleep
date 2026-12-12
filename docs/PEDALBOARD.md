@@ -8,8 +8,8 @@ wheel and preserves its license/notice obligations.
 
 ## What the source shows
 
-The checked upstream release is `v0.9.24` at
-`a3f824ff3026eac6f409b538a5df1d10f46eba32`.
+The pinned [upstream release](https://github.com/spotify/pedalboard/releases/tag/v0.9.26)
+is `v0.9.26` at `05e8f0b3c4851e77485d7e842dc0355b44106471`.
 
 - `pedalboard/__init__.py` exposes the native extension, built-in plugin
   classes, the `Pedalboard` ordered container, and external-plugin loading.

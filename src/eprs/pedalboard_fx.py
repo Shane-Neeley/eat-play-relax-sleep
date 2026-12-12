@@ -18,7 +18,7 @@ PEDALBOARD_RENDER_SCHEMA = "eprs.pedalboard-render/v1"
 OUTPUT_CODEC = "pcm_f32le"
 REVIEW_DECISIONS = {"keep", "change", "stop"}
 SOURCE_REPOSITORY = "https://github.com/spotify/pedalboard"
-SOURCE_REVISION = "a3f824ff3026eac6f409b538a5df1d10f46eba32"
+SOURCE_REVISION = "05e8f0b3c4851e77485d7e842dc0355b44106471"
 MAX_DEPTH = 4
 MAX_PLUGINS = 64
 
@@ -445,7 +445,7 @@ def render_pedalboard(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
         "intent": intent.strip(),
         "pedalboard": {
             "package": "pedalboard",
-            "version": getattr(pedalboard, "__version__", "0.9.24"),
+            "version": getattr(pedalboard, "__version__", "0.9.26"),
             "repository": SOURCE_REPOSITORY,
             "revision": SOURCE_REVISION,
             "elapsed_seconds": round(time.perf_counter() - started, 6),

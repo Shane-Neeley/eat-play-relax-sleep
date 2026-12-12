@@ -139,12 +139,22 @@ export function resolveAtlasMoment(atlas, seconds) {
   if (atlas.finale && time >= atlas.finale.startSeconds) {
     return {kind: "finale", time, chapter: null, progress: 1};
   }
-  const chapter = atlas.chapters.find(
-    (item) => time >= item.startSeconds && time < item.startSeconds + item.durationSeconds,
-  ) || (time < atlas.chapters[0].startSeconds ? atlas.chapters[0] : atlas.chapters.at(-1));
+  // Hold the preceding card through a gap, including any trailing rest.
+  const chapter = atlas.chapters.findLast(item => time >= item.startSeconds) ?? atlas.chapters[0];
   const progress = Math.max(
     0,
     Math.min(1, (time - chapter.startSeconds) / chapter.durationSeconds),
   );
   return {kind: "chapter", time, chapter, progress};
+}
+
+export function createCredit(chapter, finale = false) {
+  if (finale) return "A shared listening portrait · chapter sources remain individually labeled";
+  const image = chapter.image;
+  const credits = [];
+  if (image) credits.push(`${image.creator} · ${image.license} · ${image.sourceUrl}`);
+  if (chapter.audioRole === "source-recording") credits.push(`Animal sound · ${chapter.audioSourceCredit || chapter.audioSourceUrl}`);
+  if (credits.length) return credits.join(" · ");
+  if (chapter.audioRole === "photo-study-only") return "Image study only · no animal sound is attributed to this chapter";
+  return "No animal image or sound asset attached";
 }

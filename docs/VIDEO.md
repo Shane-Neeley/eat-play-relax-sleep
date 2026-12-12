@@ -77,8 +77,26 @@ songs/<song>/video/youtube/<video-title>/
 The default is 1920×1080 progressive H.264 High Profile at 30 fps, yuv420p with
 BT.709 tags, AAC-LC stereo at 48 kHz, and a front-loaded `moov` atom. Width,
 height, and frame rate can be changed within the recipe for an intentional
-delivery variant. The title-card text is passed through a temporary text file,
-so punctuation is not interpreted as an FFmpeg filter expression.
+delivery variant.
+
+### Macs without FFmpeg’s drawtext filter
+
+For a title card, EPRS first checks for `drawtext`. When available it reads
+the title as literal text from a temporary file. If the filter is missing,
+use the optional `titles` extra with the same recipe and approved master.
+
+```bash
+uv run --locked --extra titles eprs youtube songs/signal-garden/code/youtube.json \
+  --song songs/signal-garden
+```
+
+Pillow draws a single frame offscreen and pipes it to FFmpeg. The encoder
+repeats that frame in memory and writes the audio directly to the MP4.
+The title wraps at word boundaries and can shrink to 24 pixels. EPRS stops
+if it still won’t fit. Check the rendered glyphs, line breaks and contrast.
+The sidecar’s `recipe.visual.raster` records Pillow’s version, font, size,
+lines and pixel hash, so a different raster gets its own render and review.
+Reviewed-picture recipes do not need Pillow.
 
 ## Assemble a reviewed picture without re-encoding it
 

@@ -2,8 +2,7 @@ import {cycle, kidVoiceNames, kidsPresets, mutatePattern, presets, stepTime, toB
 
 let state = {...structuredClone(presets.pocket), seed: 1977};
 let context;
-let playing = false;
-let timer;
+let loop;
 let cursor = 0;
 let kidsMode = false;
 let grownupState = structuredClone(state);
@@ -96,10 +95,10 @@ function noiseBuffer(seconds = 0.25) {
   return buffer;
 }
 
-function kidSynth(voice, when, amount) {
+function kidSynth(voice, when, amount, destination = context.destination) {
   const output = context.createGain();
   output.gain.value = 0.62;
-  output.connect(context.destination);
+  output.connect(destination);
   if (voice === "kick") {
     const osc = context.createOscillator();
     const thump = context.createGain();
@@ -136,10 +135,10 @@ function kidSynth(voice, when, amount) {
   }
 }
 
-function synth(voice, when, amount, playful = kidsMode) {
-  if (playful) return kidSynth(voice, when, amount);
+function synth(voice, when, amount, playful = kidsMode, destination = context.destination) {
+  if (playful) return kidSynth(voice, when, amount, destination);
   const gain = context.createGain();
-  gain.connect(context.destination);
+  gain.connect(destination);
   if (voice === "kick") {
     const osc = context.createOscillator();
     osc.frequency.setValueAtTime(150, when);
@@ -186,27 +185,43 @@ function creatureSound(name, when) {
   });
 }
 
-function scheduleBar() {
-  if (!playing) return;
+function scheduleBar(session) {
+  if (session !== loop) return;
   const now = context.currentTime + 0.035;
   for (let index = 0; index < 16; index++) {
     const when = now + stepTime(index, state.tempo, state.swing);
     for (const voice of voices) {
       const amount = velocity(state.patterns[voice][index]);
-      if (amount) synth(voice, when, amount);
+      if (amount) synth(voice, when, amount, kidsMode, session.output);
     }
   }
   const duration = 60 / state.tempo * 4;
-  clearTimeout(timer);
-  timer = setTimeout(scheduleBar, duration * 1000 - 10);
+  session.timer = setTimeout(scheduleBar, duration * 1000 - 10, session);
+}
+
+function stopLoop() {
+  clearTimeout(loop.timer);
+  // Disconnect this bar's queued notes too. A restart gets a fresh output.
+  loop.output?.disconnect();
+  loop = null;
+  play.textContent = "Play loop";
 }
 
 play.addEventListener("click", async () => {
-  if (playing) {
-    playing = false; clearTimeout(timer); play.textContent = "Play loop"; return;
+  if (loop) return stopLoop();
+  const session = {};
+  loop = session;
+  play.textContent = "Stop";
+  try {
+    await ensureAudio();
+    if (session !== loop) return;
+    session.output = context.createGain();
+    session.output.connect(context.destination);
+    scheduleBar(session);
+  } catch (error) {
+    if (session === loop) stopLoop();
+    throw error;
   }
-  await ensureAudio();
-  playing = true; play.textContent = "Stop"; scheduleBar();
 });
 
 tempo.addEventListener("input", () => { state.tempo = Number(tempo.value); render(); });

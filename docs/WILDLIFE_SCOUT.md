@@ -19,6 +19,8 @@ Open `studio/lab.html` via `make studio`, import a report, select seeds and expo
 
 For actual sound use, freeze the source with `eprs inaturalist`, run study and audit, select a verified audible window, and preserve the original plus cut lineage. Keep classifications separate from detection timestamps. Use pulse-train, sustained-call or transient behavior based on the recording. Do not invent listening evidence.
 
+For multi-year effort-normalized anomaly detection, out-of-season phenology histograms, local-vs-global vagrant screening, and rotating global sentinels, use [WILDLIFE_INSIGHTS.md](WILDLIFE_INSIGHTS.md) (`scripts/wildlife_insights.py`).
+
 ## Investigate a field week
 
 Start with one local station and one overseas station. Animal Mode supports a named station, date range, radius and taxon. Check its query trace for the requested window and any fallback. Use a public town center. Rotate among different overseas stations and habitats, and compare each region with its own seasonal history. Check the producer claims and explainer receipts before selecting leads.

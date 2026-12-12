@@ -56,6 +56,20 @@ class PerformanceReportTests(unittest.TestCase):
             self.assertEqual(report["summary"]["status"], "healthy")
             self.assertIn("12.0s render / 8.0s media", format_performance_report(report))
 
+    def test_report_includes_offscreen_vgpu_timings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(Path(folder), "GPU Study")
+            (song / "video" / "shader.mp4.json").write_text(json.dumps({
+                "schema": "eprs.vgpu-render/v1", "duration_seconds": 2, "quality": "draft",
+                "performance": {"elapsed_seconds": 1.5, "timeout_seconds": 600},
+            }))
+            report = performance_report(song, ps_output="")
+            timing = report["recent_visual_renders"][0]
+            self.assertEqual(timing["renderer"], "vgpu")
+            self.assertEqual(timing["render_to_media_ratio"], 0.75)
+            self.assertIsNone(timing["concurrency"])
+            self.assertIn("vgpu", format_performance_report(report))
+
     def test_song_report_surfaces_recent_agent_runner_receipts(self):
         with tempfile.TemporaryDirectory() as folder:
             song = new_song(Path(folder), "Runner Timing Study")

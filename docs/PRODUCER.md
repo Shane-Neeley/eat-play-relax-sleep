@@ -15,8 +15,8 @@ For an example of writing a lyric around a change the listener can hear, listen 
 ## Start or resume
 
 ```sh
-./scripts/eprs produce status
-./scripts/eprs produce brief --key 2026-09-05
+./scripts/eprs produce status --summary
+./scripts/eprs produce brief --key 2026-09-05 --format short
 ./scripts/eprs new "A New Song"
 ./scripts/eprs produce start --key 2026-09-05 --owner my-producer \
   --song songs/a-new-song --concept songs/a-new-song/code/concept.json
@@ -61,8 +61,37 @@ methods, not promotional genre labels. It may also carry
 field for a start command. `config/producer.json` contains an open menu of
 starting lanes and quality questions. It is not a fixed song generator.
 
-`brief` suggests three underused lanes from completed run history. The producer
-must check tool availability and choose on musical merit. Historical song
+`status --summary` lists claims without private tokens or bulky evidence.
+Full `status` stays available locally. Run `brief` before deciding on a new
+concept. Choose `--format short` for a portrait reveal, `long` for a full
+video, `album` for a motif that works without picture, or `song` for an open
+arrangement. A repair can keep its existing choices.
+
+`brief` draws up to three techniques with distinct rhythm starters, forms and
+picture treatments where available. It checks installed tools without starting
+them. It gives less weight to methods and tempi mentioned in the last twelve
+completed concepts, including prose such as “SuperCollider offline NRT.”
+These are hints from declarations. Confirm the actual engine, sources,
+consent and playback route before rendering. Keep agent work silent with
+offline renders and file-based listening review. Leave live performance to
+an explicitly requested session.
+
+Save the returned `exploration.seed` and chosen sketch with the concept.
+If you use a rhythm starter, include its pattern ID and actual tempo in
+`groove`, for example “boom-bap at 92 BPM with brushed snare.” Record the
+groove you actually performed when you take a different direction.
+Use the [silent comparison guide](RENDER_COMPARISON.md) to find a recent
+render worth comparing with the new sketch. For sung parts, check the
+[reference against the score](VOICE_REFERENCE.md) before inference.
+Use `--seed 42` to replay a draw with the same policy, history, tools and
+format. Omit the seed for a fresh draw. Keep the user's constraints fixed
+and adapt the open parts. For example, with a fixed vocal and lyric, try
+two different answers underneath them. Take the pattern and tempo to
+`eprs patterns write`. For a shader, use the suggested world, motif and seed
+in a visual score, then render with `--renderer vgpu` and its suggested
+orientation. See [visuals](VISUALS.md) for free exploration.
+
+Check tool availability and choose on musical merit. Historical song
 manifests remain important: absent new-run history is unknown, not proof a
 method is unused. Favorites are discovered from real album folders, including
 nested handoffs that stale album indexes miss. They may illustrate one useful
@@ -163,6 +192,12 @@ duration agreement and low-band audio correlation against the master. It freezes
 a new `eprs.producer-package/v1` under FINAL without inventing old human approvals.
 This command never uploads, authorizes publication, or guarantees musical taste.
 
+If packaging stops after installing the files, rerun the same command. EPRS
+rechecks the review, media and package, then records completion only on an
+exact match. An existing package is never overwritten. Use a new key for a
+revision. Replace or reassess a rejected animal source or a passage marked
+inaudible. Missing legacy listening evidence remains a warning.
+
 Declare vocals in the concept as `vocals.mode`: `instrumental`,
 `human-performance`, `synthetic-singing`, `processed-synthetic`, or
 `spoken-requested`. All vocal modes require a song-relative `vocals.review`
@@ -217,7 +252,9 @@ Before daily seed selection, use `docs/WILDLIFE_SCOUT.md` to refresh a bounded
 regional shortlist and a sound-specific query when useful. Use the current
 request's region, or the operator's saved region. Retain uncertainty, avoid
 recently selected taxa, and do not force rare species to have usable audio.
-For a chosen taxon, run `eprs inaturalist candidates TAXON_ID --song SONG --out notes/auditions`.
+For a chosen taxon, run `eprs inaturalist candidates TAXON_ID --song SONG --out notes/auditions --seed SEED`
+using the brief seed to shuffle eligible recordings on that page. Use
+`--page 2` with a fresh output path to compare another page.
 With `inat-agent` on PATH, the report keeps its dated query, the displayed identification grade,
 and the individual recording credits. EPRS rechecks rights when it freezes each source. Listen
 to a named preview before selecting the call. See the [media workflow](../.agents/skills/inaturalist-api/SKILL.md).

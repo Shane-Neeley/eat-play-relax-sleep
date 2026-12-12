@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from .inaturalist_media import (
+    has_named_credit as has_photo_credit, is_observation_url, is_sensitive_observation, requested_observation,
+)
 from .system import load_song_manifest, sha256, slugify, utc_now
 
 
@@ -45,17 +47,6 @@ def publication_status_for_photo_license(license_code: str | None) -> str:
     return "permission-required"
 
 
-def has_photo_credit(attribution: object) -> bool:
-    """A license label or empty iNaturalist copyright template names no creator."""
-    if not isinstance(attribution, str) or not attribution.strip():
-        return False
-    boilerplate = re.fullmatch(
-        r"(?:(?:\(c\)|©)\s*)?,?\s*(?:some rights reserved\s*)?"
-        r"(?:(?:photo|sound) licensed\s+)?\(?cc[- ]by\)?", attribution.strip(), re.IGNORECASE,
-    )
-    return boilerplate is None
-
-
 def _rights(license_code: str | None, attribution: object) -> dict:
     status = publication_status_for_photo_license(license_code)
     if license_code == "cc-by" and not has_photo_credit(attribution):
@@ -85,10 +76,7 @@ def _observation(observation_id: int, user_agent: str, timeout: float) -> dict:
         payload = json.loads(_request(url, user_agent, timeout, "application/json"))
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"iNaturalist returned invalid JSON for observation {observation_id}") from exc
-    results = payload.get("results") if isinstance(payload, dict) else None
-    if not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict):
-        raise ValueError(f"iNaturalist observation was not found: {observation_id}")
-    return results[0]
+    return requested_observation(payload, observation_id)
 
 
 def _photo_url(photo: dict, size: str) -> tuple[str, str]:
@@ -113,16 +101,6 @@ def _photo_url(photo: dict, size: str) -> tuple[str, str]:
     if suffix not in IMAGE_SUFFIXES:
         raise ValueError("iNaturalist photo format is unsupported")
     return f"https://{parsed.hostname}/photos/{declared_id}/{size}{suffix}", suffix
-
-
-def _is_observation_url(value: object, observation_id: int) -> bool:
-    if not isinstance(value, str):
-        return False
-    parsed = urlparse(value)
-    return (
-        parsed.scheme == "https" and parsed.netloc in {"www.inaturalist.org", "inaturalist.org"}
-        and parsed.path == f"/observations/{observation_id}"
-    )
 
 
 def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[dict, dict]:
@@ -167,7 +145,7 @@ def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[d
     if isinstance(observation_id, bool) or not isinstance(observation_id, int) or observation_id <= 0:
         raise ValueError("iNaturalist observation has an invalid id")
     observation_url = observation.get("uri") or f"https://www.inaturalist.org/observations/{observation_id}"
-    if not _is_observation_url(observation_url, observation_id):
+    if not is_observation_url(observation_url, observation_id):
         raise ValueError("iNaturalist observation has no safe public URL")
     normalized_photo = {
         "id": declared_id,
@@ -181,12 +159,13 @@ def _photo_record(observation: dict, photo_id: int | None, size: str) -> tuple[d
     }
     taxon_value = observation.get("taxon")
     taxon: dict[str, object] = dict(taxon_value) if isinstance(taxon_value, dict) else {}
+    sensitive = is_sensitive_observation(observation)
     normalized_observation = {
         "id": observation_id,
         "url": observation_url,
-        "observed_on": observation.get("observed_on"),
+        "observed_on": None if sensitive else observation.get("observed_on"),
         "contributor": (observation.get("user") or {}).get("login")
-        if isinstance(observation.get("user"), dict) else None,
+        if not sensitive and isinstance(observation.get("user"), dict) else None,
         "taxon": {
             "id": taxon.get("id"),
             "scientific_name": taxon.get("name"),
@@ -277,7 +256,7 @@ def verify_inaturalist_photo(
             raise ValueError("iNaturalist photo has no verified public observation source")
         observation_id = source.get("observation_id")
         if (type(observation_id) is not int or observation_id <= 0
-                or not _is_observation_url(source.get("url"), observation_id)
+                or not is_observation_url(source.get("url"), observation_id)
                 or photo.get("source_url") != source["url"]):
             raise ValueError("iNaturalist photo has no verified public observation source")
     return path, sidecar, record
@@ -318,6 +297,10 @@ def download_inaturalist_photo(
     sidecar = destination.with_suffix(destination.suffix + ".json")
     if destination.exists() or sidecar.exists():
         path, existing_sidecar, existing = verify_inaturalist_photo(destination)
+        if is_sensitive_observation(observation) and any(
+            existing.get("source", {}).get(key) for key in ("observed_on", "place_guess", "contributor")
+        ):
+            raise ValueError("saved iNaturalist reference contains observation details now withheld")
         if (
             existing.get("photo") == photo
             and existing.get("source", {}).get("observation_id") == observation_id

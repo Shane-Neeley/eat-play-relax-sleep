@@ -634,6 +634,8 @@ def parser() -> argparse.ArgumentParser:
     candidates.add_argument("--song", required=True)
     candidates.add_argument("--out", required=True, help="New song-relative notes directory")
     candidates.add_argument("--limit", type=int, default=4)
+    candidates.add_argument("--page", type=int, default=1, help="One discovery page to inspect (1 to 50)")
+    candidates.add_argument("--seed", type=int, help="Shuffle eligible recordings on that page before auditioning")
     candidates.add_argument("--profile", choices=["auto", "bird", "generic"], default="auto")
     inaturalist_audit = inaturalist_commands.add_parser(
         "audit",
@@ -1416,7 +1418,8 @@ def parser() -> argparse.ArgumentParser:
     visual_prompt = commands.add_parser("visual-prompt", help="Compile a natural-language idea into a versioned visual score")
     visual_prompt.add_argument("prompt")
     visual_prompt.add_argument("--title", required=True)
-    visual_prompt.add_argument("--seed", type=int, default=1)
+    visual_prompt.add_argument("--seed", type=int, help="Replay a score. Default 1, fresh with --explore")
+    visual_prompt.add_argument("--explore", action="store_true", help="Vary open visual choices with the seed")
     visual_prompt.add_argument("--out", required=True)
 
     visual_render = commands.add_parser(
@@ -1434,7 +1437,7 @@ def parser() -> argparse.ArgumentParser:
     )
     visual_render.add_argument(
         "--orientation", choices=("landscape", "portrait"), default="landscape",
-        help="vgpu output orientation; portrait is suitable for Shorts",
+        help="Output orientation for both renderers. Use portrait for Shorts",
     )
     visual_render.add_argument(
         "--resolution", choices=("360p", "720p", "1080p", "1440p"),
@@ -1793,7 +1796,8 @@ def _run_main(argv: list[str] | None = None) -> int:
                 }, indent=2))
             elif args.inaturalist_command == "candidates":
                 print(json.dumps(prepare_candidates(args.taxon_id, args.song, args.out,
-                                                   limit=args.limit, profile=args.profile), indent=2))
+                                                   limit=args.limit, profile=args.profile,
+                                                   page=args.page, seed=args.seed), indent=2))
             elif args.inaturalist_command == "audit":
                 report = audit_inaturalist_sound(
                     args.source,
@@ -2368,14 +2372,13 @@ def _run_main(argv: list[str] | None = None) -> int:
                 build_song_method_manifest(args.song, parser())
                 print(path)
         elif args.command == "visual-prompt":
-            print(write_prompt_score(args.prompt, args.title, args.seed, args.out))
+            print(write_prompt_score(args.prompt, args.title, args.seed, args.out, explore=args.explore))
         elif args.command == "visual-render":
             if args.resolution and args.renderer != "vgpu":
                 raise ValueError("--resolution applies only to --renderer vgpu")
             renderer = render_vgpu if args.renderer == "vgpu" else render_visual
-            render_options = {"timeout_seconds": args.timeout_seconds}
+            render_options = {"timeout_seconds": args.timeout_seconds, "orientation": args.orientation}
             if args.renderer == "vgpu":
-                render_options["orientation"] = args.orientation
                 render_options["resolution"] = args.resolution
             video, provenance = renderer(
                 args.spec,

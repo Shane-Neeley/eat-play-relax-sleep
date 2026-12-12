@@ -41,6 +41,66 @@ def _filter_path(path: Path) -> str:
     return str(path).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
 
 
+def _has_drawtext(ffmpeg: str) -> bool:
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-nostdin", "-hide_banner", "-filters"],
+            timeout=10, capture_output=True, text=True, check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"Could not inspect FFmpeg title-card support: {exc}") from exc
+    return " drawtext " in result.stdout
+
+
+def _pillow_card(
+    title: str, width: int, height: int, background: str, text_color: str,
+    font_size: int, font_path: Path | None,
+) -> tuple[bytes, dict]:
+    """Lay out a single RGB frame. FFmpeg repeats the decoded frame in memory."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont, __version__
+    except ImportError as exc:
+        raise RuntimeError(
+            "Title cards need FFmpeg with drawtext or Pillow. "
+            "Use 'uv run --locked --extra titles eprs youtube ...' to enable Pillow."
+        ) from exc
+
+    image = Image.new("RGB", (width, height), "#" + background)
+    draw = ImageDraw.Draw(image)
+    size = font_size
+    while True:
+        font = ImageFont.truetype(str(font_path), size) if font_path else ImageFont.load_default(size=size)
+        lines = []
+        for paragraph in title.splitlines():
+            line = ""
+            for word in paragraph.split():
+                candidate = f"{line} {word}" if line else word
+                if line and font.getlength(candidate) > width * 0.9:
+                    lines.append(line)
+                    line = word
+                else:
+                    line = candidate
+            lines.append(line)
+        text = "\n".join(lines)
+        spacing = round(size * 0.22)
+        left, top, right, bottom = draw.multiline_textbbox(
+            (0, 0), text, font=font, spacing=spacing, align="center",
+        )
+        if right - left <= width * 0.9 and bottom - top <= height * 0.8:
+            break
+        if size <= 24:
+            raise ValueError("Title cannot fit this frame. Shorten it or increase the output dimensions.")
+        size = max(24, int(size * 0.9))
+
+    origin = ((width - right - left) // 2, (height - bottom - top) // 2)
+    draw.multiline_text(origin, text, fill="#" + text_color, font=font, spacing=spacing, align="center")
+    pixels = image.tobytes()
+    return pixels, {
+        "renderer": "Pillow", "version": __version__, "font": font_path.name if font_path else "default",
+        "font_size": size, "lines": lines, "rgb24_sha256": hashlib.sha256(pixels).hexdigest(),
+    }
+
+
 def _top_level_atoms(path: Path) -> list[tuple[str, int]]:
     atoms: list[tuple[str, int]] = []
     file_size = path.stat().st_size
@@ -425,6 +485,16 @@ def render_youtube(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
         raise ValueError("YouTube width and height must be even for yuv420p")
     font_size = _integer(visual, "font_size", max(36, round(height / 15)), 24, 240)
 
+    font_path = next((path for path in (
+        Path("/System/Library/Fonts/Helvetica.ttc"),
+        Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+        Path("/Library/Fonts/Arial.ttf"),
+    ) if path.is_file()), None)
+    pixels = None
+    card = {}
+    if not _has_drawtext(ffmpeg):
+        pixels, card = _pillow_card(title, width, height, background, text_color, font_size, font_path)
+
     master_relative = str(master_path.relative_to(song_path.resolve()))
     master_digest = sha256(master_path)
     recipe = {
@@ -439,6 +509,8 @@ def render_youtube(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
             "background_color": background,
             "text_color": text_color,
             "font_size": font_size,
+            # Keep historical drawtext recipe IDs. Different raster output needs its own review.
+            **({"raster": card} if card else {}),
         },
         "output": {
             "width": width,
@@ -477,29 +549,28 @@ def render_youtube(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
     title_file = destination_dir / f".{recipe_id[:10]}-{title_slug}.title.txt"
     if temporary.exists() or title_file.exists():
         raise FileExistsError("Incomplete YouTube render artifacts already exist")
-    title_file.write_text(title, encoding="utf-8")
-    text_path = _filter_path(title_file.resolve())
-    font_option = ""
-    for candidate_font in [
-        Path("/System/Library/Fonts/Helvetica.ttc"),
-        Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
-        Path("/Library/Fonts/Arial.ttf"),
-    ]:
-        if candidate_font.is_file():
-            font_option = f":fontfile='{_filter_path(candidate_font)}'"
-            break
-    video_filter = (
-        f"drawtext=textfile='{text_path}'{font_option}:fontcolor=0x{text_color}:"
-        f"fontsize={font_size}:x=(w-text_w)/2:y=(h-text_h)/2,"
-        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
-    )
+    if pixels is None:
+        title_file.write_text(title, encoding="utf-8")
+        text_path = _filter_path(title_file.resolve())
+        font_option = f":fontfile='{_filter_path(font_path)}'" if font_path else ""
+        video_input = ["-f", "lavfi", "-i", f"color=c=0x{background}:s={width}x{height}:r={fps}"]
+        video_filter = (
+            f"drawtext=textfile='{text_path}'{font_option}:expansion=none:fontcolor=0x{text_color}:"
+            f"fontsize={font_size}:x=(w-text_w)/2:y=(h-text_h)/2,"
+        )
+    else:
+        video_input = [
+            "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{width}x{height}",
+            "-framerate", str(fps), "-i", "pipe:0",
+        ]
+        video_filter = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,loop=loop=-1:size=1:start=0,"
+    video_filter += "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
     command = [
         ffmpeg,
         "-nostdin",
         "-v", "error",
         "-n",
-        "-f", "lavfi",
-        "-i", f"color=c=0x{background}:s={width}x{height}:r={fps}",
+        *video_input,
         "-i", str(master_path),
         "-map", "0:v:0",
         "-map", "1:a:0",
@@ -526,15 +597,16 @@ def render_youtube(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
         str(temporary),
     ]
     try:
-        completed = subprocess.run(command, capture_output=True, text=True)
+        completed = subprocess.run(command, input=pixels, capture_output=True)
     except OSError as exc:
         temporary.unlink(missing_ok=True)
         raise RuntimeError(f"YouTube renderer could not start: {exc}") from exc
     finally:
-        title_file.unlink(missing_ok=True)
+        if pixels is None:
+            title_file.unlink(missing_ok=True)
     if completed.returncode:
         temporary.unlink(missing_ok=True)
-        raise RuntimeError(completed.stderr[-5000:])
+        raise RuntimeError(completed.stderr[-5000:].decode(errors="replace"))
 
     output_probe = probe(temporary)
     video_stream = next(

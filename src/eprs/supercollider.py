@@ -5,6 +5,8 @@ recordNRT and exit. This executes trusted local code; it is not a sandbox.
 """
 from pathlib import Path
 import json
+import math
+import re
 import shutil
 import subprocess
 import time
@@ -19,8 +21,15 @@ def render(source: str | Path, output: str | Path, *, executable: str | None = N
         raise ValueError("Expected an authored .scd score")
     if output.exists() or output.with_suffix(output.suffix + ".json").exists():
         raise FileExistsError(output)
-    if output.suffix.lower() != ".wav" or timeout <= 0:
+    if output.suffix.lower() != ".wav" or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Use a new WAV output and a positive deadline")
+    # Catch accidentally submitted live scores before launching sclang.
+    # This is a preflight for trusted scores, not an interpreter or sandbox.
+    code_text = re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', ' ', source.read_text(), flags=re.S)
+    if not re.search(r"\brecordNRT\b", code_text) or re.search(
+        r"\.\s*(?:boot|reboot|waitForBoot|bootSync|play|playN|scope|audition)\b", code_text
+    ):
+        raise ValueError("Use an offline recordNRT score without live playback or server startup")
     executable = executable or shutil.which("sclang")
     if not executable:
         mac = Path("/Applications/SuperCollider.app/Contents/MacOS/sclang")

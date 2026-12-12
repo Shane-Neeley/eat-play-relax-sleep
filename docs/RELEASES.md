@@ -31,7 +31,10 @@ the generated title-card `eprs.youtube-render/v1` path and reviewed-picture
 present, every asset is copied under FINAL, missing chapter and credit sections
 are appended to the upload description without duplicating authored standalone
 headings, and normalized paths/checksums are added to
-`youtube-metadata.json`. See [YouTube publishing assets](YOUTUBE_ASSETS.md).
+`youtube-metadata.json`. For videos under 30 seconds, use `"chapters": []`
+in the asset recipe to omit the chapter file and generated heading. The
+verified iNaturalist thumbnail credit is included even when the description
+already has a Credits heading. See [YouTube publishing assets](YOUTUBE_ASSETS.md).
 The resulting
 `eprs.release-package/v1` manifest binds source provenance and every copied
 artifact by checksum. `HANDOFF.md` is for people; `youtube-metadata.json` is for
@@ -62,7 +65,8 @@ To give a future authorized uploader exact immutable inputs, run
 package again and creates an unauthorized offline handoff under
 `notes/publications/`; it still performs no upload. Record returned YouTube
 state append-only with `eprs publication receipt`. See [offline publication
-handoffs](PUBLICATION.md).
+handoffs](PUBLICATION.md). A YouTube Shorts receipt may use the HTTPS
+`www.youtube.com/shorts/<video-id>` URL when its ID matches `platform_id`.
 
 Packaging is deterministic and idempotent. Changed credits, rights text,
 metadata, or source approvals produce a different release ID and directory.

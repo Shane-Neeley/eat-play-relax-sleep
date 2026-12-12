@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
-import {validateThreeAtlasScore, resolveAtlasMoment} from "../contract.mjs";
+import {validateThreeAtlasScore, resolveAtlasMoment, createCredit} from "../contract.mjs";
 import {validateControls, sampleControls, chapterMix} from "../signals.mjs";
 import {LayerRegistry} from "../layer-registry.mjs";
 import {verifyLocalChapterImages} from "../assets.mjs";
@@ -116,4 +116,34 @@ test("layer registry supports future plugin kinds and rejects duplicate names", 
   assert.equal(registry.create({kind: "canopy-scan"}, {}).object.constructor, Object);
   assert.throws(() => registry.register("canopy-scan", factory), /already registered/);
   assert.throws(() => registry.create({kind: "unregistered"}, {}), /No Three Atlas layer factory/);
+});
+
+test("a gap holds the previous chapter instead of jumping to the last one", () => {
+  const score = structuredClone(scoreExample);
+  score.threeAtlas.chapters[0].durationSeconds = 3.5;
+  const atlas = validateThreeAtlasScore(score);
+  assert.equal(resolveAtlasMoment(atlas, 3.6).chapter.id, "manakin");
+  assert.equal(resolveAtlasMoment(atlas, 3.6).progress, 1);
+});
+
+test("photo and sound credits coexist", () => {
+  const credit = createCredit({
+    image: {creator: "Photographer", license: "CC BY", sourceUrl: "https://example.org/photo"},
+    audioRole: "source-recording", audioSourceCredit: "Recordist CC BY",
+  });
+  assert.match(credit, /Photographer/);
+  assert.match(credit, /Recordist/);
+});
+
+test("preview exposes a bounded asset set", async () => {
+  const {previewFiles} = await import("../server.mjs");
+  const {files, params} = await previewFiles(
+    path.resolve(here, "../examples/animal-atlas.json"),
+    path.resolve(here, "../examples/sample-controls.json"),
+  );
+  assert.equal(files.has(params.get("score")), true);
+  assert.equal(files.has(params.get("controls")), true);
+  assert.equal(files.has("/visuals/three-atlas/scene.js"), true);
+  assert.equal(files.has("/visuals/package.json"), false);
+  assert.equal(files.has("/README.md"), false);
 });

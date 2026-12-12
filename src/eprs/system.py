@@ -128,6 +128,12 @@ def _validate_toolchain(registry: object) -> dict:
                 ):
                     raise ValueError(f"toolchain command for {tool_id} requires a name")
                 arguments = command.get("version_args")
+                local = command.get("project_executable")
+                if local is not None and (
+                    not isinstance(local, str) or not local.strip() or Path(local).is_absolute()
+                    or ".." in Path(local).parts or arguments
+                ):
+                    raise ValueError(f"project_executable for {tool_id} must be relative and discovery-only")
                 if arguments is not None and (
                     not isinstance(arguments, list)
                     or not all(isinstance(item, str) for item in arguments)
@@ -145,6 +151,11 @@ def _validate_toolchain(registry: object) -> dict:
                 or not all(isinstance(item, str) and item.strip() for item in configured_paths)
             ):
                 raise ValueError(f"{record['kind']} {tool_id} requires non-empty paths")
+        required_files = record.get("required_files", [])
+        if not isinstance(required_files, list) or not all(
+            isinstance(item, str) and item.strip() for item in required_files
+        ):
+            raise ValueError(f"required_files for {tool_id} must be a list of paths")
         tool_capabilities = record.get("capabilities", [])
         if (
             not isinstance(tool_capabilities, list)
@@ -298,7 +309,7 @@ def doctor(
         raise ValueError("doctor include_versions must be a boolean")
     registry_path = Path(toolchain)
     extension_paths = toolchain_extension_paths(registry_path, extensions)
-    registry = load_toolchain(registry_path, extensions=extension_paths)
+    registry = load_toolchain(registry_path, extensions=[*extension_paths])
     system_name = platform.system()
     commands: dict[str, str | None] = {}
     apps: dict[str, str | None] = {}
@@ -332,6 +343,10 @@ def doctor(
                     found = sys.executable
                 else:
                     found = shutil.which(name)
+                    if not found and command_record.get("project_executable"):
+                        local = PROJECT_ROOT / command_record["project_executable"]
+                        if local.is_file():
+                            found = shutil.which(str(local))
                 commands[name] = found
                 if found:
                     located.append(found)
@@ -364,6 +379,21 @@ def doctor(
         else:
             available = False
 
+        missing_files = []
+        for filename in record.get("required_files", []) if applicable else []:
+            resource = PROJECT_ROOT / filename
+            try:
+                present = resource.is_file() and resource.stat().st_size > 0
+            except OSError:
+                present = False
+            if not present:
+                missing_files.append(filename)
+        if missing_files:
+            available = False
+            if kind == "project-path":
+                adapters[tool_id] = None
+            elif kind == "application":
+                apps[tool_id] = None
         for module_name in record.get("python_modules", []):
             try:
                 module_available = importlib.util.find_spec(module_name) is not None
@@ -393,6 +423,7 @@ def doctor(
             "located": located,
             "versions": versions,
             "python_modules": module_reports,
+            "missing_files": missing_files,
             "capabilities": [item for item in record.get("capabilities", []) if isinstance(item, str)],
             "install_hint": hint if isinstance(hint, str) else None,
         })
@@ -418,7 +449,7 @@ def doctor(
         if clean not in requested_capabilities:
             requested_capabilities.append(clean)
 
-    workflow_catalog = []
+    workflow_catalog: list[dict] = []
     for workflow in registry.get("workflows", []):
         missing = [
             capability for capability in workflow["capabilities"]
@@ -1210,7 +1241,7 @@ def song_status(song: str | Path, verify: bool = False) -> dict:
                 base = song_path if base_name == "song" else request_dir if base_name == "request" else None
                 source_path = base / value if base is not None and isinstance(value, str) else None
                 try:
-                    if source_path is None:
+                    if source_path is None or base is None:
                         raise ValueError
                     source_path.resolve().relative_to(base.resolve())
                 except ValueError:
@@ -1757,7 +1788,7 @@ def song_status(song: str | Path, verify: bool = False) -> dict:
                 base = song_path if base_name == "song" else item_dir if base_name == "work-item" else None
                 source_path = base / source_value if base is not None and isinstance(source_value, str) else None
                 try:
-                    if source_path is None:
+                    if source_path is None or base is None:
                         raise ValueError
                     source_path.resolve().relative_to(base.resolve())
                 except ValueError:
@@ -2457,7 +2488,7 @@ def song_status(song: str | Path, verify: bool = False) -> dict:
 
     from .mix import verify_mix_provenance
     from .source_sketch import verify_source_sketch
-    source_sketch_counts = {
+    source_sketch_counts: dict = {
         "total": 0, "invalid": 0, "pending": 0,
         "keep": 0, "change": 0, "stop": 0,
         "shapes": {"one-pass": 0, "call-response": 0, "loop": 0},

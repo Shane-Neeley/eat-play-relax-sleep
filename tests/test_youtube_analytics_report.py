@@ -13,6 +13,19 @@ SPEC.loader.exec_module(REPORT)
 
 
 class YouTubeAnalyticsReportTests(unittest.TestCase):
+    def test_formats_are_opt_in_and_use_platform_dimensions(self):
+        args = ["--start-date", "2026-12-01", "--end-date", "2026-12-10"]
+        self.assertFalse(REPORT.parser().parse_args(args).formats)
+        self.assertTrue(REPORT.parser().parse_args(args + ["--formats"]).formats)
+        queries = REPORT.format_queries(args[1], args[3])
+        self.assertEqual(queries["totals"]["dimensions"], "creatorContentType")
+        self.assertIn("averageViewDuration", queries["totals"]["metrics"])
+        for kind in ["shorts", "videoOnDemand"]:
+            self.assertEqual(queries[kind]["dimensions"], "insightTrafficSourceType")
+            self.assertEqual(queries[kind]["filters"], "creatorContentType==" + kind)
+            self.assertEqual(queries[kind]["startDate"], args[1])
+            self.assertEqual(queries[kind]["endDate"], args[3])
+
     def test_daily_dates_come_from_returned_rows_even_with_gaps(self):
         report = {"rows": [["2026-08-26", 12], ["2026-08-22", 9]]}
         self.assertEqual(

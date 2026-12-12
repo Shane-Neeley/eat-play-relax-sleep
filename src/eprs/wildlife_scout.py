@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlparse
 
 from .inaturalist_audio import _sound_request, INATURALIST_API
-from .inaturalist_photo import has_photo_credit
+from .inaturalist_media import has_named_credit, is_sensitive_observation
 from .system import utc_now
 
 
@@ -52,8 +52,7 @@ def rank_observations(records: list[dict], *, limit: int = 12,
                     continue
                 license_code = (item.get('license_code') or '').lower()
                 attribution = item.get('attribution')
-                credit_present = has_photo_credit(attribution) if kind == 'image' else bool((attribution or '').strip())
-                reusable = license_code == 'cc0' or (license_code == 'cc-by' and credit_present)
+                reusable = license_code == 'cc0' or (license_code == 'cc-by' and has_named_credit(attribution))
                 media.append({'kind': kind, 'id': item.get('id'), 'url': url,
                               'license_code': license_code or None, 'attribution': attribution,
                               'reuse': 'candidate-subject-to-review' if reusable else 'reference-only'})
@@ -67,7 +66,7 @@ def rank_observations(records: list[dict], *, limit: int = 12,
             score += 10
         ranked.append({'observation_id': identifier, 'taxon_id': taxon_id,
                        'name': taxon.get('name'), 'common_name': taxon.get('preferred_common_name'),
-                       'observed_on': obs.get('observed_on'),
+                       'observed_on': None if is_sensitive_observation(obs) else obs.get('observed_on'),
                        'url': f'https://www.inaturalist.org/observations/{identifier}',
                        'identification': 'community-reviewed' if obs['quality_grade'] == 'research' else 'tentative',
                        'introduced': introduced, 'score': score, 'reasons': reasons,

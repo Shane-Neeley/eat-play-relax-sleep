@@ -82,6 +82,24 @@ def receipt_spec(
 
 
 class PublicationHandoffTests(unittest.TestCase):
+    def test_short_receipt_accepts_only_the_matching_video_id(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Short receipt")
+            release, _, _ = release_package(song)
+            handoff = prepare_publication_handoff(song, release)
+            spec = receipt_spec(root, song, handoff)
+            data = json.loads(spec.read_text())
+            data["canonical_url"] = f"https://www.youtube.com/shorts/{data['platform_id']}?feature=share"
+            spec.write_text(json.dumps(data))
+            receipt = record_publication_receipt(spec, song)
+            self.assertEqual(record_publication_receipt(spec, song), receipt)
+            self.assertEqual(json.loads(receipt.read_text())["recipe"]["canonical_url"], data["canonical_url"])
+            data["canonical_url"] = "https://www.youtube.com/shorts/otherID_789"
+            spec.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "HTTPS YouTube URL"):
+                record_publication_receipt(spec, song)
+
     def test_legacy_v1_handoff_without_upload_assets_remains_valid_and_idempotent(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

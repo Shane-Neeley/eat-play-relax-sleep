@@ -188,6 +188,34 @@ class INaturalistPhotoTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "public observation source"):
                 verify_inaturalist_photo(reference, require_publication_compatible=True)
 
+    def test_different_observation_is_rejected_before_downloading_media(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(Path(folder), "photo")
+            with patch("eprs.inaturalist_photo.urlopen", return_value=FakeResponse(observation_payload())) as request:
+                with self.assertRaisesRegex(ValueError, "different observation"):
+                    download_inaturalist_photo(123, song, "photo", photo_id=715632441)
+                request.assert_called_once()
+
+    def test_sensitive_photo_keeps_creator_but_withholds_date_and_observer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(Path(folder), "photo")
+            payload = json.loads(observation_payload())
+            payload["results"][0]["obscured"] = True
+            private = json.dumps(payload).encode()
+            image = b"\xff\xd8\xff\xe0fixture"
+            with patch("eprs.inaturalist_photo.urlopen", side_effect=[
+                FakeResponse(private), FakeResponse(image), FakeResponse(observation_payload()),
+                FakeResponse(image), FakeResponse(private),
+            ]):
+                _, _, record = download_inaturalist_photo(390608319, song, "protected")
+                self.assertIsNone(record["source"]["contributor"])
+                self.assertIsNone(record["source"]["observed_on"])
+                self.assertIn("Field Photographer", record["photo"]["attribution"])
+                _, sidecar, original = download_inaturalist_photo(390608319, song, "cached")
+                with self.assertRaisesRegex(ValueError, "now withheld"):
+                    download_inaturalist_photo(390608319, song, "cached")
+                self.assertEqual(json.loads(sidecar.read_text()), original)
+
     def test_multiple_photos_require_an_explicit_photo_id(self):
         with tempfile.TemporaryDirectory() as folder:
             song = new_song(Path(folder) / "songs", "Multiple Photos")

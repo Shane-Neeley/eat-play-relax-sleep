@@ -101,6 +101,36 @@ class BeatTests(unittest.TestCase):
                 self.assertEqual(wav.getframerate(), SAMPLE_RATE)
                 self.assertGreater(wav.getnframes(), 0)
 
+    def test_render_protects_score_and_sample_aliases_but_allows_rerenders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source.beat"
+            sample = root / "raw.wav"
+            source.write_text("tempo 400\nbars 1\ntrack call X... ; sample=raw.wav\n")
+            with wave.open(str(sample), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(SAMPLE_RATE)
+                wav.writeframes(bytes([1, 1]) * 800)
+            beat = load(source)
+            for original in (source, sample):
+                before = original.read_bytes()
+                hardlink = root / (original.name + "-linked.wav")
+                hardlink.hardlink_to(original)
+                symlink = root / (original.name + "-alias.wav")
+                symlink.symlink_to(original)
+                for output in (original, hardlink, symlink):
+                    with self.subTest(output=output.name), self.assertRaisesRegex(
+                        ValueError, "overwrite a BeatScript input"
+                    ):
+                        render(beat, output)
+                    self.assertEqual(original.read_bytes(), before)
+            destination = root / "mix.wav"
+            destination.write_bytes(b"previous render")
+            self.assertEqual(render(beat, destination), destination)
+            with wave.open(str(destination), "rb") as wav:
+                self.assertEqual(wav.getnchannels(), 2)
+
     def test_sample_rms_leveling_matches_sources_and_honors_peak_ceiling(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import {validateThreeAtlasScore, resolveAtlasMoment} from "./contract.mjs";
+import {validateThreeAtlasScore, resolveAtlasMoment, createCredit} from "./contract.mjs";
 import {validateControls, sampleControls, chapterMix} from "./signals.mjs";
 import {LayerRegistry} from "./layer-registry.mjs";
 import {createSignalRibbons} from "./layers/signal-ribbons.js";
@@ -30,7 +30,11 @@ const readJson = async (url) => {
   if (!response.ok) throw new Error(`Could not load ${url} (${response.status})`);
   return response.json();
 };
-const asLocalUrl = (path) => new URL(path, document.baseURI).href;
+const asLocalUrl = (path) => {
+  const url = new URL(path, document.baseURI);
+  if (url.origin !== location.origin) throw new Error("Use a local score and controls");
+  return url.href;
+};
 const formatClock = (seconds) => {
   const whole = Math.floor(Math.max(0, seconds));
   return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
@@ -153,15 +157,6 @@ function buildChapterList() {
 }
 buildChapterList();
 
-function createCredit(chapter, finale = false) {
-  if (finale) return "A shared listening portrait · chapter sources remain individually labeled";
-  const image = chapter.image;
-  if (image) return `${image.creator} · ${image.license} · ${image.sourceUrl}`;
-  if (chapter.audioRole === "source-recording") return `Animal sound · ${chapter.audioSourceCredit || chapter.audioSourceUrl}`;
-  if (chapter.audioRole === "photo-study-only") return "Image study only · no animal sound is attributed to this chapter";
-  return "No animal image or sound asset attached";
-}
-
 async function updateChapterCard(moment) {
   let chapter = moment.chapter;
   let finale = moment.kind === "finale";
@@ -233,7 +228,7 @@ async function drawFrame(seconds) {
   lensTime.value = time;
   lens.rotation.z = time * 0.035;
   lens.rotation.y = Math.sin(time * 0.09) * 0.09;
-  lens.scale.setScalar(1 + pulse * 0.045);
+  lens.scale.setScalar(lensScale * (1 + pulse * 0.045));
 
   for (const layer of layerInstances) {
     layer.update(time, signal, {moment, crossfade: firstCrossfade});

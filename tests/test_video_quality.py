@@ -93,7 +93,7 @@ class VideoQualityTests(unittest.TestCase):
             video = Path(folder) / "fixture.mp4"
             writer = cv2.VideoWriter(
                 str(video),
-                cv2.VideoWriter_fourcc(*"mp4v"),
+                cv2.VideoWriter.fourcc(*"mp4v"),
                 12.0,
                 (640, 360),
             )
@@ -120,7 +120,7 @@ class VideoQualityTests(unittest.TestCase):
             self.assertEqual(video.read_bytes(), before)
 
     @unittest.skipUnless(OPENCV_AVAILABLE, "optional OpenCV extra is not installed")
-    def test_partial_sample_decode_is_held_even_when_remaining_frames_are_good(self):
+    def test_failed_seek_or_decode_holds_review_and_omits_the_missing_frame(self):
         import cv2
         import numpy as np
 
@@ -143,20 +143,29 @@ class VideoQualityTests(unittest.TestCase):
                     }.get(prop, 0.0)
 
                 def set(self, _prop, value):
+                    if value == failed_seek:
+                        return False
                     self.index = int(value)
+                    return True
 
                 def read(self):
-                    if self.index == 9:
+                    if self.index == failed_decode:
                         return False, None
                     return True, np.zeros((360, 640, 3), dtype=np.uint8)
 
                 def release(self):
                     pass
 
-            with patch.object(cv2, "VideoCapture", PartialCapture):
-                report = analyze_video(video, max_frames=18, min_sharpness=0, min_contrast=0)
-            self.assertFalse(report["checks"]["sample_decode"])
-            self.assertEqual(report["decision"], "hold")
+            for failed_seek, failed_decode in [(9, None), (None, 9)]:
+                with (
+                    self.subTest(seek=failed_seek, decode=failed_decode),
+                    patch.object(cv2, "VideoCapture", PartialCapture),
+                ):
+                    report = analyze_video(video, max_frames=18, min_sharpness=0, min_contrast=0)
+                    self.assertNotIn(9, report["sampling"]["sample_indices"])
+                    self.assertEqual(report["sampling"]["sampled_frames"], 17)
+                    self.assertFalse(report["checks"]["sample_decode"])
+                    self.assertEqual(report["decision"], "hold")
 
 
 if __name__ == "__main__":

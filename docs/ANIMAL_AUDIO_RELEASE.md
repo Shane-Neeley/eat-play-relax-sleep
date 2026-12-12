@@ -72,8 +72,23 @@ previews, no denoising or normalization to disguise the source):
   --song songs/MY-SONG --profile bird
 ```
 
-`candidates` examines one bounded page of the [iNaturalist API](https://api.inaturalist.org/v1/docs/).
-It preserves observation diversity rather than deduplicating the target taxon.
+`candidates` reads one page with [iNaturalist Agent](https://github.com/Shane-Neeley/inaturalist-agent)
+when `inat-agent` is on PATH, or the [direct API](https://api.inaturalist.org/v1/docs/)
+on a standalone install. An agent error stops the search. An empty page stays empty.
+
+For a fresh set, add `--seed 742` with your own seed. The shuffle runs after
+checking each sound’s rights. It draws from different observations before
+returning for a second sound from the same one. Without a seed, EPRS keeps
+the provider’s order. Use `--page 2` through `--page 50` to look further back
+when results exist. Use a new output directory for each comparison.
+The same seed replays the draw only on the same input page. Keep
+`auditions.json` and the frozen files for the actual IDs, credits and hashes.
+
+The observer and recording creator can differ. EPRS rechecks the individual
+sound when it freezes the file. CC BY without a creator credit stays private,
+including older files that were marked ready on the license alone. Preserve
+the recording’s own credit even on observations with a withheld date or observer.
+
 No good window means find another recording, not select a fallback noise window.
 A ranked candidate is not an extraction instruction: composers must receive an
 explicit source start/end window, and the window must come from a separate

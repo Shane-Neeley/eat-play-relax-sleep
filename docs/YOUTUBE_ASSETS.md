@@ -26,12 +26,16 @@ The `eprs.youtube-assets/v1` recipe requires:
   question;
 - one or more explicitly authored caption tracks with language, completeness
   note, and non-overlapping cues inside the video duration;
-- at least three authored chapters beginning at `00:00`, ascending, and at
-  least ten seconds long; and
+- at least three authored chapters beginning at `00:00`, ascending and at
+  least ten seconds long for videos of 30 seconds or more
 - an accessibility note describing what a reviewer must verify.
 
+For a video under 30 seconds, set `"chapters": []` explicitly. The bundle
+keeps its thumbnail, captions and review. No chapter file or chapter heading
+is generated. Leaving the field out still fails validation.
+
 The command preserves the thumbnail bytes unchanged and generates plain UTF-8
-SubRip `.srt` files plus `chapters.txt`. The bundle manifest binds the approved
+SubRip `.srt` files plus `chapters.txt` when applicable. The bundle manifest binds the approved
 video and provenance sidecar, thumbnail source, normalized timing recipe, and
 every generated artifact by SHA-256. A changed source, timing record, generated
 file, approval, or authority flag makes verification fail.
@@ -82,7 +86,9 @@ in `eprs.release/v1`. Release copies the bundle manifest, thumbnail, caption
 tracks, and chapters under `FINAL/<release>/youtube-assets/`. It also appends
 the exact chapter block and approved credits when the authored description does
 not already contain those standalone section headings, and places normalized
-asset references in `youtube-metadata.json`.
+asset references in `youtube-metadata.json`. An existing credits heading never
+suppresses the verified iNaturalist thumbnail credit. The exact credit line
+appears once when the author has already included it.
 
 `eprs publication prepare` rechecks all of those FINAL checksums and includes
 them in `recipe.upload_assets`. It still sets both authorization flags to

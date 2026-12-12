@@ -2,12 +2,14 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import shutil
 import subprocess
 import wave
 import struct
 
 from eprs.producer import (
+    _write,
     advance,
     brief,
     catalog,
@@ -87,7 +89,7 @@ class ProducerTests(unittest.TestCase):
             evidence.write_text("Authored test evidence")
             for stage in ("arrange", "mix", "picture", "package"):
                 advance(root, "package", run["token"], stage, "Explicit fixture stage decision", ["notes/evidence.txt"])
-            review = dict(schema="eprs.producer-review/v1", reviewer="test agent", reviewer_type="agent",
+            review: dict = dict(schema="eprs.producer-review/v1", reviewer="test agent", reviewer_type="agent",
                           method="Technical fixture assessment", decision="keep", decision_note="Fixture is correct",
                           rights_note="Original oscillator", limitations="No human audition claimed",
                           master=dict(path="masters/master.wav", sha256=sha256(master)),
@@ -122,7 +124,19 @@ class ProducerTests(unittest.TestCase):
             run_record["concept"].pop("vocals")
             run_record["stage"] = "hold"
             run_path.write_text(json.dumps(run_record))
+            def interrupt_after_install(path, value):
+                if path == run_path.resolve():
+                    raise OSError("interrupted run receipt")
+                _write(path, value)
+
+            with patch("eprs.producer._write", side_effect=interrupt_after_install):
+                with self.assertRaisesRegex(OSError, "interrupted run receipt"):
+                    package(root, "package", run["token"], "notes/review.json")
+            installed = song.resolve() / "FINAL" / "package"
+            frozen = {path.name: sha256(path) for path in installed.iterdir()}
+            self.assertEqual(json.loads(run_path.read_text())["stage"], "hold")
             final = package(root, "package", run["token"], "notes/review.json")
+            self.assertEqual(final, installed)
             record = json.loads((final / "release.json").read_text())
             self.assertEqual(record["review"]["reviewer_type"], "agent")
             self.assertFalse(record["publication"]["performed"])
@@ -131,8 +145,18 @@ class ProducerTests(unittest.TestCase):
             status = song_status(song, verify=True)
             self.assertEqual(status["inventory"]["producer_packages"], 1)
             self.assertEqual(status["inventory"]["invalid_releases"], 0)
-            with self.assertRaises(FileExistsError):
+            receipt = run_path.read_bytes()
+            self.assertEqual(package(root, "package", run["token"], "notes/review.json"), final)
+            self.assertEqual(run_path.read_bytes(), receipt)
+            target.write_text(json.dumps({**review, "rights_note": "Different review"}))
+            with self.assertRaisesRegex(FileExistsError, "differs"):
                 package(root, "package", run["token"], "notes/review.json")
+            self.assertEqual({path.name: sha256(path) for path in installed.iterdir()}, frozen)
+            target.write_text(json.dumps(review))
+            (installed / "video.mp4").write_bytes(b"invalid fixture")
+            with self.assertRaisesRegex(ValueError, "video is missing or changed"):
+                package(root, "package", run["token"], "notes/review.json")
+            self.assertEqual((installed / "video.mp4").read_bytes(), b"invalid fixture")
 
     def test_nested_favorites_survive_a_stale_album_index(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -214,7 +238,7 @@ class ProducerTests(unittest.TestCase):
                     audio.writeframes(struct.pack("<h", amplitude) * 800)
             def item(path):
                 return dict(path=path.name, sha256=sha256(path), note="Concrete fixture change")
-            review = {field: "Specific authored assessment" for field in (
+            review: dict = {field: "Specific authored assessment" for field in (
                 "intent", "identity", "development", "source_role", "delivery",
                 "weakest_moment", "revision_result", "assessment_basis")}
             review.update(schema="eprs.musical-review/v1", release_warnings=[],

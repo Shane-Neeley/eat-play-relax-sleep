@@ -7,29 +7,21 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from random import Random
 from shutil import which
 import subprocess
 from urllib.parse import urlencode
 
 from .inaturalist_audio import (
-    INATURALIST_API, _sound_request, _sound_record, download_inaturalist_sound,
+    INATURALIST_API, _sound_request, _sound_record, download_inaturalist_sound, sound_rights,
 )
-from .inaturalist_photo import has_photo_credit as has_named_credit
+from .inaturalist_media import is_sensitive_observation
 from .source_audit import audit_inaturalist_sound, write_source_audit_report
-from .system import load_song_manifest, sha256
+from .system import load_song_manifest, sha256, utc_now
 
 
-def _usable_sound(sound: dict) -> bool:
-    if sound.get('license_code') == 'cc0':
-        return True
-    credit = sound.get('attribution')
-    return (sound.get('license_code') == 'cc-by' and isinstance(credit, str)
-            and credit != 'Attribution not supplied by iNaturalist'
-            and has_named_credit(credit))
-
-
-def candidate_sounds(records: list[dict], limit: int) -> list[tuple[int, int]]:
-    """Round robin across observations, not first-match or taxon deduplication."""
+def candidate_sounds(records: list[dict], limit: int, *, seed: int | None = None) -> list[tuple[int, int]]:
+    """Take one eligible sound per observation before choosing another from the same record."""
     groups = []
     seen = set()
     for observation in records:
@@ -40,20 +32,30 @@ def candidate_sounds(records: list[dict], limit: int) -> list[tuple[int, int]]:
             except (ValueError, AttributeError):
                 continue
             key = (obs['id'], item['id'])
-            if key in seen or not _usable_sound(item):
+            if key in seen or sound_rights(item)['reference_only_until_cleared']:
                 continue
             seen.add(key)
             group.append(key)
         if group:
             groups.append(group)
+    if seed is not None:
+        rng = Random(seed)
+        rng.shuffle(groups)
+        for group in groups:
+            rng.shuffle(group)
     return [group[index] for index in range(max(map(len, groups), default=0))
             for group in groups if index < len(group)][:limit]
 
 
-def _discover_sounds(taxon_id: int, limit: int) -> tuple[list[tuple[int, int]], dict, dict]:
+def _discover_sounds(taxon_id: int, limit: int, *, page: int = 1,
+                     seed: int | None = None) -> tuple[list[tuple[int, int]], dict, dict]:
+    if type(page) is not int or not 1 <= page <= 50:
+        raise ValueError('page must be an integer between 1 and 50')
+    if seed is not None and type(seed) is not int:
+        raise ValueError('seed must be an integer')
     executable = which('inat-agent')
     if executable:
-        args = {'taxon_id': taxon_id, 'type': 'sound', 'licenses': ['cc0', 'cc-by'], 'limit': 20}
+        args = {'taxon_id': taxon_id, 'type': 'sound', 'licenses': ['cc0', 'cc-by'], 'limit': 20, 'page': page}
         try:
             response = subprocess.run([executable, 'find_media', json.dumps(args)], capture_output=True,
                                       text=True, check=True, timeout=30)
@@ -63,11 +65,12 @@ def _discover_sounds(taxon_id: int, limit: int) -> tuple[list[tuple[int, int]], 
             raise RuntimeError('iNaturalist Agent could not finish the sound lookup') from exc
         payload = json.loads(response.stdout)
         if (not isinstance(payload, dict) or not isinstance(payload.get('results'), list)
-                or payload.get('total_unit') != 'candidate_observations'
+                or payload.get('total_unit') != 'candidate_observations' or payload.get('page', page) != page
                 or not payload.get('source_url') or not payload.get('retrieved_at')):
             raise ValueError('invalid iNaturalist Agent media response')
         rows, evidence = [], {}
         for card in payload['results']:
+            sensitive = is_sensitive_observation(card)
             sounds = []
             for media in card['media']:
                 if media['type'] != 'sound':
@@ -78,26 +81,29 @@ def _discover_sounds(taxon_id: int, limit: int) -> tuple[list[tuple[int, int]], 
                 evidence[(card['id'], media['id'])] = {
                     'observation_id': card['id'], 'observation_url': card['url'],
                     'taxon': card['taxon'], 'quality_grade': card['quality_grade'],
-                    'observed_on': card['observed_on'], 'observer': card['observer'],
+                    'sensitive': sensitive, 'observed_on': None if sensitive else card['observed_on'],
+                    'observer': None if sensitive else card['observer'], 'sound_url': media['url'],
+                    'review_url': media.get('review_url') or card['url'],
                     'sound_id': media['id'], 'license_code': media['license_code'], 'attribution': media['attribution']}
-            rows.append({'id': card['id'], 'sounds': sounds})
-        choices = candidate_sounds(rows, limit)
+            rows.append({'id': card['id'], 'uri': card['url'], 'sounds': sounds})
+        choices = candidate_sounds(rows, limit, seed=seed)
         return choices, args, {'provider': 'inat-agent', 'tool': 'find_media', 'query_url': payload['source_url'],
                                'retrieved_at': payload['retrieved_at'], 'total_results': payload['total_results'],
-                               'total_unit': payload['total_unit'], 'selected': [evidence[key] for key in choices]}
+                               'total_unit': payload['total_unit'], 'next_page': payload.get('next_page'),
+                               'selected': [evidence[key] for key in choices]}
 
     parameters = {'taxon_id': taxon_id, 'sounds': 'true', 'sound_license': 'cc0,cc-by',
-                  'per_page': 50, 'order_by': 'created_at', 'order': 'desc'}
-    payload = json.loads(_sound_request(f'{INATURALIST_API}/observations?{urlencode(parameters)}',
-                                       'EPRS-animal-auditions/1.0', 30))
-    if not isinstance(payload, dict) or not isinstance(payload.get('results'), list):
+                  'page': page, 'per_page': 50, 'order_by': 'created_at', 'order': 'desc'}
+    query_url = f'{INATURALIST_API}/observations?{urlencode(parameters)}'
+    payload = json.loads(_sound_request(query_url, 'EPRS-animal-auditions/1.0', 30))
+    if not isinstance(payload, dict) or not isinstance(payload.get('results'), list) or payload.get('page', page) != page:
         raise ValueError('invalid iNaturalist response')
-    choices = candidate_sounds(payload['results'], limit)
-    return choices, parameters, {'provider': 'iNaturalist API v1'}
+    choices = candidate_sounds(payload['results'], limit, seed=seed)
+    return choices, parameters, {'provider': 'iNaturalist API v1', 'query_url': query_url, 'retrieved_at': utc_now()}
 
 
 def prepare_candidates(taxon_id: int, song: str | Path, out: str | Path,
-                       *, limit: int = 4, profile: str = 'auto') -> dict:
+                       *, limit: int = 4, profile: str = 'auto', page: int = 1, seed: int | None = None) -> dict:
     if type(taxon_id) is not int or taxon_id <= 0 or type(limit) is not int or not 2 <= limit <= 8:
         raise ValueError('positive taxon_id and limit between 2 and 8 required')
     if profile not in {'auto', 'bird', 'generic'}:
@@ -109,10 +115,10 @@ def prepare_candidates(taxon_id: int, song: str | Path, out: str | Path,
         raise ValueError('candidate output must be a new directory under song notes/')
     if out.exists():
         raise FileExistsError(out)
-    choices, parameters, discovery = _discover_sounds(taxon_id, limit)
+    choices, parameters, discovery = _discover_sounds(taxon_id, limit, page=page, seed=seed)
     out.mkdir(parents=True)
     report = {'schema': 'eprs.animal-auditions/v1', 'query': parameters, 'discovery': discovery, 'candidates': [],
-              'failures': [], 'source_use_eligible': False,
+              'seed': seed, 'failures': [], 'source_use_eligible': False,
               'boundary': 'One bounded page; no species proof or automatic selection. Review raw previews before use.',
               'selection_boundary': 'A detector rank is a review aid, not a source selection. Only an explicit source-window verification may authorize use in a composition.',
               }
@@ -120,7 +126,7 @@ def prepare_candidates(taxon_id: int, song: str | Path, out: str | Path,
         # Do not retry network failures; report partial progress and stop intake.
         try:
             source, _, frozen = download_inaturalist_sound(observation_id, song, 'animal-auditions', sound_id=sound_id)
-            if not _usable_sound(frozen['sound']):
+            if sound_rights(frozen['sound'])['reference_only_until_cleared']:
                 report['failures'].append({'sound_id': sound_id, 'reason': 'Frozen sound lacks compatible rights or credit.'})
                 continue
         except (ValueError, FileExistsError) as exc:

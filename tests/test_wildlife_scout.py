@@ -44,6 +44,14 @@ class WildlifeScoutTests(unittest.TestCase):
         self.assertEqual(result[0]['taxon_id'], 99)
         self.assertEqual(result[0]['media'][0]['reuse'], 'reference-only')
 
+    def test_sensitive_audio_keeps_no_date_and_placeholder_credit_does_not_qualify(self):
+        obs = observation()
+        obs['coordinates_obscured'] = True
+        obs['sounds'][0]['attribution'] = 'Sound licensed CC-BY'
+        item, = rank_observations([obs])
+        self.assertIsNone(item['observed_on'])
+        self.assertEqual(item['media'][0]['reuse'], 'reference-only')
+
     def test_photos_require_credit_at_the_asset_level(self):
         obs = observation()
         obs['photos'] = [

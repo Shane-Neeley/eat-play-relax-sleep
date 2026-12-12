@@ -155,20 +155,27 @@ def verify_release_package(
         by_role.get("YouTube captions")
     )
     if optional_present:
+        sources = recipe.get("sources", {})
+        asset_source = sources.get("youtube_assets") if isinstance(sources, dict) else None
+        chapters_omitted = isinstance(asset_source, dict) and asset_source.get("chapters_omitted") is True
         for role in optional_single:
             records = by_role.get(role, [])
+            if role == "YouTube chapters" and chapters_omitted:
+                if records:
+                    raise ValueError("FINAL release declared omitted chapters but contains a chapter artifact")
+                continue
             if len(records) != 1:
                 raise ValueError(f"FINAL release requires exactly one {role} artifact when assets are present")
             required[role] = records[0]
         caption_records = by_role.get("YouTube captions", [])
         if not caption_records:
             raise ValueError("FINAL release requires at least one YouTube captions artifact when assets are present")
-        languages = [record.get("language") for record in caption_records]
-        if (
-            not all(isinstance(language, str) and language for language in languages)
-            or len(languages) != len(set(language.casefold() for language in languages))
-        ):
-            raise ValueError("FINAL release YouTube caption languages are invalid or duplicated")
+        languages = set()
+        for record in caption_records:
+            language = record.get("language")
+            if not isinstance(language, str) or not language or language.casefold() in languages:
+                raise ValueError("FINAL release YouTube caption languages are invalid or duplicated")
+            languages.add(language.casefold())
         required["YouTube captions"] = caption_records
     return manifest_path, manifest, required
 
@@ -209,7 +216,13 @@ def _metadata(artifact: dict) -> dict:
         "tags": normalized_tags,
         "visibility_intent": visibility,
     }
-    asset_keys = ("asset_bundle", "thumbnail", "caption_tracks", "chapters", "accessibility_note")
+    if "contains_synthetic_media" in metadata:
+        if not isinstance(metadata["contains_synthetic_media"], bool):
+            raise ValueError("YouTube metadata contains_synthetic_media must be true or false")
+        normalized["contains_synthetic_media"] = metadata["contains_synthetic_media"]
+    asset_keys = ("asset_bundle", "thumbnail", "caption_tracks", "accessibility_note")
+    if "chapters" in metadata:
+        asset_keys += ("chapters",)
     present = [key for key in asset_keys if key in metadata]
     if present and len(present) != len(asset_keys):
         raise ValueError("YouTube metadata upload assets are incomplete")
@@ -226,8 +239,8 @@ def _metadata(artifact: dict) -> dict:
         tracks = metadata["caption_tracks"]
         if not isinstance(tracks, list) or not tracks:
             raise ValueError("YouTube metadata caption_tracks must be a non-empty list")
-        chapters = metadata["chapters"]
-        if not isinstance(chapters, dict) or not isinstance(chapters.get("entries"), list):
+        chapters = metadata.get("chapters")
+        if "chapters" in metadata and (not isinstance(chapters, dict) or not isinstance(chapters.get("entries"), list)):
             raise ValueError("YouTube metadata chapters are invalid")
         if not isinstance(metadata["accessibility_note"], str) or not metadata["accessibility_note"].strip():
             raise ValueError("YouTube metadata accessibility_note is required")
@@ -243,11 +256,10 @@ def _upload_assets(artifacts: dict[str, object], metadata: dict) -> list[dict]:
             raise ValueError("YouTube metadata references upload assets missing from FINAL")
         return []
     thumbnail = artifacts["approved YouTube thumbnail"]
-    chapters = artifacts["YouTube chapters"]
+    chapters = artifacts.get("YouTube chapters")
     captions = artifacts["YouTube captions"]
     assert isinstance(bundle, dict)
     assert isinstance(thumbnail, dict)
-    assert isinstance(chapters, dict)
     assert isinstance(captions, list)
     expected_bundle = {key: bundle[key] for key in ("path", "sha256")}
     declared_bundle = metadata.get("asset_bundle")
@@ -261,12 +273,6 @@ def _upload_assets(artifacts: dict[str, object], metadata: dict) -> list[dict]:
         declared_thumbnail.get(key) != value for key, value in expected_thumbnail.items()
     ):
         raise ValueError("YouTube metadata thumbnail does not match FINAL")
-    expected_chapters = {key: chapters[key] for key in ("path", "sha256")}
-    declared_chapters = metadata.get("chapters")
-    if not isinstance(declared_chapters, dict) or any(
-        declared_chapters.get(key) != value for key, value in expected_chapters.items()
-    ):
-        raise ValueError("YouTube metadata chapters do not match FINAL")
     declared_tracks = metadata.get("caption_tracks")
     if not isinstance(declared_tracks, list) or len(declared_tracks) != len(captions):
         raise ValueError("YouTube metadata caption_tracks do not match FINAL")
@@ -279,7 +285,17 @@ def _upload_assets(artifacts: dict[str, object], metadata: dict) -> list[dict]:
         raise ValueError("YouTube metadata caption languages do not match FINAL")
     normalized = [{"role": "asset bundle", **expected_bundle}]
     normalized.append({"role": "thumbnail", **expected_thumbnail})
-    normalized.append({"role": "chapters", **expected_chapters})
+    if chapters is not None:
+        assert isinstance(chapters, dict)
+        expected_chapters = {key: chapters[key] for key in ("path", "sha256")}
+        declared_chapters = metadata.get("chapters")
+        if not isinstance(declared_chapters, dict) or any(
+            declared_chapters.get(key) != value for key, value in expected_chapters.items()
+        ):
+            raise ValueError("YouTube metadata chapters do not match FINAL")
+        normalized.append({"role": "chapters", **expected_chapters})
+    elif "chapters" in metadata:
+        raise ValueError("YouTube metadata references chapters missing from FINAL")
     for caption in captions:
         language = caption["language"]
         declared = declared_by_language.get(language.casefold())
@@ -309,6 +325,12 @@ def prepare_publication_handoff(
     assert isinstance(video, dict)
     assert isinstance(metadata_artifact, dict)
     youtube_metadata = _metadata(metadata_artifact)
+    declared = release_manifest["recipe"].get("youtube", {})
+    field = "contains_synthetic_media"
+    if not isinstance(declared, dict) or declared.get(field) is not youtube_metadata.get(field) or (
+        field in declared and field not in youtube_metadata
+    ):
+        raise ValueError("YouTube AI disclosure does not match the release recipe")
     upload_assets = _upload_assets(artifacts, youtube_metadata)
     recipe = {
         "release": {
@@ -462,7 +484,9 @@ def _youtube_url(value: str, platform_id: str) -> str:
     if host == "youtu.be":
         matches = parsed.path.strip("/") == platform_id
     elif host == "youtube.com" or host.endswith(".youtube.com"):
-        matches = parsed.path == "/watch" and parse_qs(parsed.query).get("v") == [platform_id]
+        matches = (
+            parsed.path == "/watch" and parse_qs(parsed.query).get("v") == [platform_id]
+        ) or parsed.path in {f"/shorts/{platform_id}", f"/shorts/{platform_id}/"}
     if parsed.scheme != "https" or not matches:
         raise ValueError("publication receipt canonical_url must be an HTTPS YouTube URL matching platform_id")
     return value
@@ -664,7 +688,7 @@ def publication_status(song: str | Path, *, verify: bool = False) -> dict:
     song_path = Path(song).resolve()
     load_song_manifest(song_path)
     root = song_path / "notes" / "publications"
-    items = []
+    items: list[dict] = []
     errors = []
     if root.is_dir():
         for directory in sorted(

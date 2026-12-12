@@ -14,8 +14,8 @@ import subprocess
 import tempfile
 import time
 
-from .system import probe, sha256, slugify, utc_now
-from .visuals import validate_spec
+from .system import probe, sha256, utc_now
+from .visuals import VGPU_MOTIFS, validate_spec, write_renderer_props
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -40,22 +40,7 @@ PORTRAIT_RENDER_RESOLUTIONS = {
 }
 DEFAULT_RESOLUTION_BY_QUALITY = {"draft": "360p", "full": "720p"}
 WORLD_IDS = {"portal": 0.0, "ribbons": 1.0, "constellation": 2.0, "meadow": 3.0}
-MOTIF_IDS = {
-    "rare-signal-atlas": 1.0,
-    "cloud-braid": 2.0,
-    "paper-score": 3.0,
-    "screenprint-count": 4.0,
-    "cricket-pulse": 5.0,
-    "eclipse-shadow": 6.0,
-    "paper-pond": 7.0,
-    "tide-pool": 8.0,
-    "liquid-glass": 9.0,
-    "caustic-cipher": 10.0,
-    "prism-beams": 11.0,
-    "particle-trails": 12.0,
-    "hard-light": 13.0,
-    "mountain-river-light": 14.0,
-}
+MOTIF_IDS = {motif: float(index) for index, motif in enumerate(VGPU_MOTIFS, 1)}
 _BASS_FREQUENCIES = (45.0, 60.0, 80.0, 110.0, 150.0, 200.0)
 _MID_FREQUENCIES = (250.0, 350.0, 500.0, 700.0, 900.0, 1_200.0)
 _HIGH_FREQUENCIES = (1_600.0, 2_200.0, 2_800.0, 3_400.0, 3_800.0)
@@ -347,7 +332,7 @@ def render_vgpu(
         raise FileNotFoundError(audio_file)
     if not VGPU_SCRIPT.is_file():
         raise RuntimeError(f"vgpu renderer script is missing: {VGPU_SCRIPT}")
-    spec = validate_spec(json.loads(spec_file.read_text()))
+    spec = validate_spec(json.loads(spec_file.read_text()), renderer="vgpu")
     if spec.get("photographs"):
         raise ValueError(
             "vgpu renderer does not stage iNaturalist photographs; use Remotion for photo scores"
@@ -406,17 +391,6 @@ def render_vgpu(
         raise FileExistsError(f"refusing to overwrite existing vgpu render: {destination}")
     build_dir = REPO_ROOT / "build" / "visuals"
     build_dir.mkdir(parents=True, exist_ok=True)
-    controls_path.write_text(json.dumps(controls, indent=2) + "\n")
-    props_file = build_dir / f"{slugify(spec.get('title', spec_file.stem))}-{recipe_id[:12]}.vgpu.json"
-    props_file.write_text(json.dumps({
-        "width": width,
-        "height": height,
-        "fps": RENDER_FPS,
-        "frames": len(controls["frames"]),
-        "framesDir": "",
-        "controlsPath": str(controls_path),
-        "spec": spec,
-    }, indent=2) + "\n")
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("FFmpeg is required to mux the vgpu picture and audio")
@@ -429,9 +403,16 @@ def render_vgpu(
             subtitle_file = Path(temporary) / "subtitle.txt"
             title_file.write_text(str(spec.get("title", "EPRS")) + "\n")
             subtitle_file.write_text(str(spec.get("subtitle", "EAT · PLAY · RELAX · SLEEP")) + "\n")
-            props = json.loads(props_file.read_text())
-            props["framesDir"] = str(frames_dir)
-            props_file.write_text(json.dumps(props, indent=2) + "\n")
+            controls_path.write_text(json.dumps(controls, indent=2) + "\n")
+            props_file = write_renderer_props(build_dir, spec.get("title", spec_file.stem), ".vgpu.json", {
+                "width": width,
+                "height": height,
+                "fps": RENDER_FPS,
+                "frames": len(controls["frames"]),
+                "framesDir": str(frames_dir),
+                "controlsPath": str(controls_path),
+                "spec": spec,
+            })
             node = shutil.which("node")
             if not node:
                 raise RuntimeError("Node.js is required for the vgpu renderer")
@@ -542,6 +523,7 @@ def render_vgpu(
             "orientation": orientation,
             "resolution": resolution_label,
             "renderer": "vgpu 0.3.1 headless WebGPU + FFmpeg",
+            "renderer_props": props_file.name,
             "renderer_source_sha256": renderer_hash,
             "adapter": os.environ.get("VGPU_ADAPTER", "auto"),
             "typography": {

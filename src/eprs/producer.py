@@ -6,13 +6,11 @@ or publisher. Native sessions and the existing EPRS artifact contracts survive.
 
 from __future__ import annotations
 
-from collections import Counter
 from array import array
 from contextlib import contextmanager
 
 from .soul import producer_context
 from datetime import datetime, timezone
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -24,6 +22,7 @@ import uuid
 
 from .system import sha256
 from .animal_presence import declaration as animal_declaration, verify as verify_animal_presence
+from .exploration import FORMATS, explore
 from .jev import DECISION_MODES, decision_mode_info
 
 
@@ -166,7 +165,7 @@ def decision_route(concept: dict) -> dict:
         "reason_codes": profile["reason_codes"],
     }
     if mode == "mid-roll":
-        route["command"] = "./scripts/eprs jev render <song> --decision-mode mid-roll"
+        route["command"] = "./scripts/eprs jev render <song> --decision-mode mid-roll --offline"
     return route
 
 
@@ -182,7 +181,12 @@ def _lane_for_mode(lane: dict, mode: str) -> dict:
     return result
 
 
-def brief(root: str | Path, key: str, decision_mode: str = "auto") -> dict:
+def _summary(run: dict) -> dict:
+    return {key: run[key] for key in ("key", "song", "owner", "stage", "created_at") if key in run}
+
+
+def brief(root: str | Path, key: str, decision_mode: str = "auto", *,
+          target: str = "song", seed: int | None = None) -> dict:
     root = Path(root).resolve()
     if decision_mode != "auto" and decision_mode not in DECISION_MODES:
         raise ValueError(
@@ -190,19 +194,19 @@ def brief(root: str | Path, key: str, decision_mode: str = "auto") -> dict:
         )
     policy = _read(root / "config" / "producer.json")
     prior = history(root)
-    counts = Counter(r.get("concept", {}).get("engine") for r in prior if r.get("stage") == "complete")
     lanes = [_lane_for_mode(lane, decision_mode) for lane in policy["lanes"]]
-    lanes = sorted(lanes, key=lambda lane: (
-        0 if decision_mode == "auto" or lane["selected_for_mode"] else 1,
-        counts[lane["engine"]],
-        hashlib.sha256(f'{key}:{lane["id"]}'.encode()).hexdigest()))
+    candidates, exploration = explore(policy, lanes, prior, target=target, seed=seed)
+    # Never send run tokens, repeated SOUL snapshots or entire evidence trees in a brief.
+    recent = [{**_summary(run), "concept": {axis: run["concept"].get(axis) for axis in AXES}}
+              for run in prior[-7:]]
     decision_routes = {
         mode: decision_route({"decision_mode": mode})
         for mode in DECISION_MODES
     }
     return {"schema": "eprs.producer-brief/v1", "key": key,
             "producer_context": producer_context(root=root),
-            "catalog": catalog(root), "candidate_lanes": lanes[:3],
+            "catalog": catalog(root), "candidate_lanes": candidates,
+            "exploration": exploration,
             "available_lanes": policy["lanes"],
             "decision_mode": decision_mode,
             "decision_routes": decision_routes,
@@ -212,8 +216,10 @@ def brief(root: str | Path, key: str, decision_mode: str = "auto") -> dict:
                                   "animals": "docs/ANIMAL_SOUND_AI_2026.md",
                                   "vocals": "docs/VOCALS.md",
                                   "review": "docs/PRODUCER.md"},
-            "recent_runs": prior[-7:], "quality": policy["quality"],
-            "instruction": "Author and render two contrasting short sketches. Choose by musical effect, not the lane ranking. Preserve the losing sketch. Missing legacy method history is unknown, so inspect recent song manifests too."}
+            "recent_runs": recent, "quality": policy["quality"],
+            "instruction": "Keep the requested direction. Record the seed and sketch choices. "
+                           "Render two contrasting short sketches to files without speaker playback. "
+                           "Choose by musical effect and preserve both. Check recent manifests for missing evidence."}
 
 
 @contextmanager
@@ -405,8 +411,9 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
     """
     root = Path(root).resolve()
     with _lock(root) as directory:
-        record = _read(_inside(directory / "runs", f"{key}.json"))
-        if record["token"] != token or record["stage"] not in {"package", "hold", "complete"}:
+        run_path = _inside(directory / "runs", f"{key}.json")
+        record = _read(run_path)
+        if record["key"] != key or record["token"] != token or record["stage"] not in {"package", "hold", "complete"}:
             raise ValueError("Package requires the owner token and package, recoverable hold, or complete stage")
         song = _inside(root, record["song"])
         concept = _package_concept(song, record["concept"])
@@ -417,6 +424,7 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
                 if not file.is_file() or sha256(file) != item["sha256"]:
                     raise ValueError("Prior stage evidence changed before packaging")
         review_path = _inside(song, review)
+        review_digest = sha256(review_path)
         assessment = _read(review_path)
         if assessment.get("schema") != "eprs.producer-review/v1":
             raise ValueError("Expected eprs.producer-review/v1")
@@ -436,7 +444,7 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
                 vocal_review = _read(_inside(song, vocals["review"]))
                 if vocal_review["context"]["sha256"] != assessment.get("master", {}).get("sha256"):
                     raise ValueError("Vocal context review must cover the final master")
-        media = {}
+        media: dict[str, dict] = {}
         for role in ("master", "video"):
             item = assessment.get(role, {})
             file = _inside(song, item.get("path", ""))
@@ -460,42 +468,53 @@ def package(root: str | Path, key: str, token: str, review: str) -> Path:
         if correlation < 0.97:
             raise ValueError("Video soundtrack does not match the reviewed master at time zero")
         final = song / "FINAL" / key
-        if final.exists():
+        if final.parent.is_symlink() or final.is_symlink():
             raise FileExistsError(final)
-        final.parent.mkdir(exist_ok=True)
-        temporary = Path(tempfile.mkdtemp(prefix=".package-", dir=final.parent))
-        try:
-            outputs = {}
-            for role, item in media.items():
-                name = "master.wav" if role == "master" else "video.mp4"
-                shutil.copy2(item["file"], temporary / name)
-                outputs[role] = {"path": name, "sha256": sha256(temporary / name), "probe": item["probe"]}
-            shutil.copy2(review_path, temporary / "review.json")
-            _write(temporary / "release.json", {
-                "animal_presence": animal_presence,
-                "schema": "eprs.producer-package/v1", "created_at": _now(),
-                "key": key, "concept": concept, "outputs": outputs,
-                "soundtrack_correlation": correlation,
-                "review": {"path": "review.json", "sha256": sha256(temporary / "review.json"),
-                           "reviewer_type": assessment["reviewer_type"], "method": assessment["method"],
-                           "release_warnings": musical_warnings},
-                "publication": {"performed": False, "authorization_inferred": False},
-            })
-            temporary.rename(final)
-            record["events"].append({
-                "at": _now(),
-                "from": record["stage"],
-                "to": "complete",
-                "note": "Package verified and finalized; publish the resulting package when the current user has authorized public release.",
-                "artifacts": [
-                    {"path": "FINAL/" + key + "/release.json", "sha256": sha256(final / "release.json")},
-                ],
-            })
-            record["stage"] = "complete"
-            _write(_inside(directory / "runs", f"{key}.json"), record)
-        except BaseException:
-            shutil.rmtree(temporary)
-            raise
+        outputs = {
+            role: {"path": name, "sha256": media[role]["sha256"], "probe": media[role]["probe"]}
+            for role, name in (("master", "master.wav"), ("video", "video.mp4"))
+        }
+        release = {
+            "animal_presence": animal_presence,
+            "schema": "eprs.producer-package/v1",
+            "key": key, "concept": concept, "outputs": outputs,
+            "soundtrack_correlation": correlation,
+            "review": {"path": "review.json", "sha256": review_digest,
+                       "reviewer_type": assessment["reviewer_type"], "method": assessment["method"],
+                       "release_warnings": musical_warnings},
+            "publication": {"performed": False, "authorization_inferred": False},
+        }
+        if final.exists():
+            # A crash can leave the package installed before its run receipt was saved.
+            # Reconcile only a fully verified match. Never rewrite an existing package.
+            if not (final / "release.json").is_file():
+                raise FileExistsError(final)
+            existing = verify_package(final)
+            if not existing.pop("created_at", None) or existing != release:
+                raise FileExistsError(f"Existing package differs from this review: {final}")
+            if record["stage"] == "complete":
+                return final
+        else:
+            final.parent.mkdir(exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".package-", dir=final.parent) as folder:
+                temporary = Path(folder)
+                for role, output in outputs.items():
+                    shutil.copy2(media[role]["file"], temporary / output["path"])
+                shutil.copy2(review_path, temporary / "review.json")
+                _write(temporary / "release.json", {**release, "created_at": _now()})
+                verify_package(temporary)
+                temporary.rename(final)
+        record["events"].append({
+            "at": _now(),
+            "from": record["stage"],
+            "to": "complete",
+            "note": "Package verified and finalized; publish the resulting package when the current user has authorized public release.",
+            "artifacts": [
+                {"path": "FINAL/" + key + "/release.json", "sha256": sha256(final / "release.json")},
+            ],
+        })
+        record["stage"] = "complete"
+        _write(run_path, record)
         return final
 
 
@@ -580,6 +599,9 @@ def add_parser(commands) -> None:
     parser.add_argument("--owner")
     parser.add_argument("--song")
     parser.add_argument("--concept", help="JSON file with six authored method axes")
+    parser.add_argument("--summary", action="store_true", help="Status without tokens or evidence trees")
+    parser.add_argument("--seed", type=int, help="Replay brief choices with unchanged history, policy and tools")
+    parser.add_argument("--format", choices=FORMATS, help="Brief direction (default song)")
     parser.add_argument(
         "--decision-mode", choices=("auto", *DECISION_MODES), default="auto",
         help="Brief ranking or start override: preplanned or mid-roll",
@@ -592,14 +614,19 @@ def add_parser(commands) -> None:
 
 
 def run(args) -> dict | list:
+    if args.action != "brief" and (args.seed is not None or args.format is not None):
+        raise ValueError("--seed and --format apply to produce brief only")
+    if args.summary and args.action != "status":
+        raise ValueError("--summary applies to produce status only")
     if args.action == "catalog":
         return catalog(args.root)
     if args.action == "status":
-        return history(args.root)
+        records = history(args.root)
+        return [_summary(row) for row in records] if args.summary else records
     if not args.key:
         raise ValueError("--key is required")
     if args.action == "brief":
-        return brief(args.root, args.key, args.decision_mode)
+        return brief(args.root, args.key, args.decision_mode, target=args.format or "song", seed=args.seed)
     if args.action == "start":
         if not all((args.owner, args.song, args.concept)):
             raise ValueError("start requires --owner, --song and --concept")

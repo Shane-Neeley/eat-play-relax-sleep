@@ -99,6 +99,8 @@ class InaturalistInsightsTests(unittest.TestCase):
             ]
         )
         self.assertTrue(sensitive["sensitive"])
+        self.assertEqual(sensitive["observation_dates"], [])
+        self.assertEqual(sensitive["observer_days"], 1)
         self.assertEqual(sensitive["generalized_place"], "region withheld")
         self.assertEqual(generalize_place("45.5123, -122.6789, Oregon"), "Oregon")
 
@@ -154,12 +156,17 @@ class InaturalistInsightsTests(unittest.TestCase):
                     {"id": 2, "file_url": "https://example.org/b.wav", "license_code": "cc-by", "attribution": ""},
                     {"id": 3, "file_url": "https://example.org/c.wav", "license_code": "cc-by", "attribution": "Rec"},
                     {"id": 4, "file_url": "https://example.org/d.wav", "license_code": "cc0", "attribution": None},
+                    {"id": 5, "file_url": "https://example.org/e.wav", "license_code": "cc-by", "attribution": "CC BY"},
                 ],
             }
         ]
         sounds = extract_commercial_sounds(obs)
         self.assertEqual([s["sound_id"] for s in sounds], [3, 4])
         self.assertNotIn("Trail Rd", sounds[0]["generalized_place"])
+        obs[0]["obscured"] = True
+        private = extract_commercial_sounds(obs)
+        self.assertEqual(private[0]["generalized_place"], "region withheld")
+        self.assertIsNone(private[0]["observed_on"])
 
     def test_score_penalizes_single_observer_cluster_and_rewards_vagrant_plus_audio(self):
         phen = analyze_phenology({"6": 50, "7": 80, "12": 1}, 12)

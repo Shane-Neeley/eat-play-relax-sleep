@@ -13,17 +13,17 @@
     "three-atlas:test": "node --test three-atlas/test/*.test.mjs"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.504",
-    "@remotion/media": "4.0.504",
-    "@remotion/media-utils": "4.0.504",
+    "@remotion/cli": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "@remotion/media-utils": "4.0.549",
     "@types/react": "19.2.8",
     "@types/react-dom": "19.2.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "remotion": "4.0.504",
+    "remotion": "4.0.549",
     "three": "0.186.1",
     "typescript": "5.9.3",
     "vgpu": "0.3.1",
-    "ws": "8.21.0"
+    "ws": "8.23.2"
   }
 }

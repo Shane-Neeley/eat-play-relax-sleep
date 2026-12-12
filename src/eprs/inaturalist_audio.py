@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from .inaturalist_media import has_named_credit, is_observation_url, is_sensitive_observation, requested_observation
 from .system import load_song_manifest, probe, sha256, slugify, utc_now
 
 
@@ -36,18 +37,7 @@ def _observation(observation_id: int, user_agent: str, timeout: float) -> dict:
         payload = json.loads(_sound_request(url, user_agent, timeout))
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"iNaturalist returned invalid JSON for observation {observation_id}") from exc
-    results = payload.get("results") if isinstance(payload, dict) else None
-    if not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict):
-        raise ValueError(f"iNaturalist observation was not found: {observation_id}")
-    if results[0].get("id") != observation_id:
-        raise ValueError(f"iNaturalist returned a different observation than requested: {observation_id}")
-    return results[0]
-
-
-def _withhold_observation_details(observation: dict) -> bool:
-    taxon = observation.get("taxon")
-    return bool(observation.get("obscured") or (isinstance(taxon, dict) and taxon.get("threatened"))
-                or any(observation.get(key) not in (None, "open") for key in ("geoprivacy", "taxon_geoprivacy")))
+    return requested_observation(payload, observation_id)
 
 
 def _sound_record(observation: dict, sound_id: int | None) -> tuple[dict, dict]:
@@ -84,7 +74,7 @@ def _sound_record(observation: dict, sound_id: int | None) -> tuple[dict, dict]:
     if isinstance(observation_id, bool) or not isinstance(observation_id, int) or observation_id <= 0:
         raise ValueError("iNaturalist observation has an invalid id")
     observation_url = observation.get("uri") or f"https://www.inaturalist.org/observations/{observation_id}"
-    if not isinstance(observation_url, str) or urlparse(observation_url).scheme != "https":
+    if not is_observation_url(observation_url, observation_id):
         raise ValueError("iNaturalist observation has no safe public URL")
     normalized_sound = {
         "id": declared_id,
@@ -93,7 +83,7 @@ def _sound_record(observation: dict, sound_id: int | None) -> tuple[dict, dict]:
         "license_code": license_code,
         "attribution": attribution or "Attribution not supplied by iNaturalist",
     }
-    sensitive = _withhold_observation_details(observation)
+    sensitive = is_sensitive_observation(observation)
     normalized_observation = {
         "id": observation_id,
         "url": observation_url,
@@ -113,13 +103,25 @@ def _sound_record(observation: dict, sound_id: int | None) -> tuple[dict, dict]:
     return normalized_observation, normalized_sound
 
 
-def _rights(license_code: str | None) -> dict:
+def sound_rights(sound: dict, *, saved: dict | None = None) -> dict:
+    """Re-evaluate v1 files in memory. A license alone never supplies a CC BY creator."""
+    license_code = sound.get("license_code")
     status = publication_status_for_license(license_code)
-    return {
+    if license_code == "cc-by" and not has_named_credit(sound.get("attribution")):
+        status = "attribution-required"
+    expected = {
         "license_code": license_code,
         "publication_status": status,
         "reference_only_until_cleared": status != "commercial-compatible-subject-to-attribution",
     }
+    if saved is not None and saved != expected:
+        # Legacy v1 files marked CC BY ready even with an empty credit.
+        if status != "attribution-required" or saved != {
+            **expected, "publication_status": publication_status_for_license(license_code),
+            "reference_only_until_cleared": False,
+        }:
+            raise ValueError("iNaturalist sound rights record is invalid")
+    return expected
 
 
 def publication_status_for_license(license_code: str | None) -> str:
@@ -203,7 +205,7 @@ def download_inaturalist_sound(
         if not destination.is_file() or not sidecar.is_file():
             raise FileExistsError(f"incomplete iNaturalist audio reference exists: {destination}")
         existing = json.loads(sidecar.read_text(encoding="utf-8"))
-        if _withhold_observation_details(observation) and any(
+        if is_sensitive_observation(observation) and any(
             existing.get("source", {}).get(key) for key in ("observed_on", "place_guess", "contributor")
         ):
             raise ValueError("saved iNaturalist reference contains observation details now withheld")
@@ -213,9 +215,10 @@ def download_inaturalist_sound(
             and existing.get("sound") == sound
             and existing.get("source", {}).get("observation_id") == observation_id
             and existing.get("source", {}).get("url") == normalized_observation["url"]
-            and existing.get("rights") == _rights(sound["license_code"])
+            and isinstance(existing.get("rights"), dict)
             and existing.get("output", {}).get("sha256") == sha256(destination)
         ):
+            existing["rights"] = sound_rights(sound, saved=existing["rights"])
             return destination, sidecar, existing
         raise FileExistsError(f"iNaturalist audio reference has conflicting provenance: {destination}")
 
@@ -240,7 +243,7 @@ def download_inaturalist_sound(
             "sound": sound,
             "role": role,
             "note": note,
-            "rights": _rights(sound["license_code"]),
+            "rights": sound_rights(sound),
             "output": {
                 "path": str(destination.relative_to(song_path)),
                 "sha256": digest,

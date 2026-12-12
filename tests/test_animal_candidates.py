@@ -22,6 +22,17 @@ class CandidateTests(unittest.TestCase):
                    observation(2, [(21, 'cc-by')])]
         self.assertEqual(candidate_sounds(records, 3), [(1, 11), (2, 21), (1, 12)])
 
+    def test_seed_reaches_beyond_newest_without_losing_observation_diversity(self):
+        records = [observation(i, [(10*i, 'cc-by'), (10*i+1, 'cc0'), (10*i+2, 'cc-by-nc')])
+                   for i in range(1, 21)]
+        first = candidate_sounds(records, 4, seed=17)
+        self.assertEqual(first, candidate_sounds(records, 4, seed=17))
+        samples = [candidate_sounds(records, 4, seed=n) for n in range(40)]
+        self.assertEqual({obs for sample in samples for obs, _ in sample}, set(range(1, 21)))
+        for sample in samples:
+            self.assertEqual(len({obs for obs, _ in sample}), 4)
+            self.assertTrue(all(sound % 10 in (0, 1) for _, sound in sample))
+
     def test_unknown_hidden_duplicate_and_unattributed_are_excluded(self):
         record = observation(1, [(11, 'cc-by'), (12, 'cc0'), (13, None)])
         record['sounds'][0].pop('attribution')
@@ -60,6 +71,39 @@ class AgentDiscoveryTests(unittest.TestCase):
     @patch('eprs.animal_candidates.which', return_value='/bin/inat-agent')
     @patch('eprs.animal_candidates._sound_request')
     @patch('eprs.animal_candidates.subprocess.run')
+    def test_page_seed_and_agent_receipt(self, run, legacy, _which):
+        card = self.card()
+        card['sensitive'] = True
+        run.return_value = self.response([card])
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(Path(folder), 'auditions')
+            with patch('eprs.animal_candidates.download_inaturalist_sound', side_effect=RuntimeError('offline')):
+                report = prepare_candidates(100, song, 'notes/check', page=3, seed=712)
+            self.assertEqual(report['seed'], 712)
+            self.assertEqual(json.loads(run.call_args.args[0][2])['page'], 3)
+            selected, = report['discovery']['selected']
+            self.assertIsNone(selected['observed_on'])
+            self.assertIsNone(selected['observer'])
+            self.assertEqual(selected['sound_url'], card['media'][0]['url'])
+            self.assertEqual(selected['review_url'], card['url'])
+            self.assertEqual(selected['attribution'], 'Ada Recorder')
+            self.assertFalse(report['source_use_eligible'])
+            self.assertEqual(json.loads((song / 'notes/check/auditions.json').read_text()), report)
+        legacy.assert_not_called()
+
+    @patch('eprs.animal_candidates.which', return_value='/bin/inat-agent')
+    @patch('eprs.animal_candidates._sound_request')
+    @patch('eprs.animal_candidates.subprocess.run')
+    def test_bad_page_fails_before_network(self, run, legacy, _which):
+        for page in (0, -1, 51, True):
+            with self.assertRaisesRegex(ValueError, 'page'):
+                _discover_sounds(100, 2, page=page)
+        run.assert_not_called()
+        legacy.assert_not_called()
+
+    @patch('eprs.animal_candidates.which', return_value='/bin/inat-agent')
+    @patch('eprs.animal_candidates._sound_request')
+    @patch('eprs.animal_candidates.subprocess.run')
     def test_empty_and_failed_agent_queries_are_distinct(self, run, legacy, _which):
         run.return_value = self.response([])
         self.assertEqual(_discover_sounds(100, 2)[0], [])
@@ -72,7 +116,9 @@ class AgentDiscoveryTests(unittest.TestCase):
     @patch('eprs.animal_candidates._sound_request')
     def test_standalone_install_retains_direct_lookup(self, request, _which):
         request.return_value = json.dumps({'results': [observation(20, [(21, 'cc0')])]}).encode()
-        choices, _, discovery = _discover_sounds(20, 2)
+        choices, _, discovery = _discover_sounds(20, 2, page=2, seed=3)
+        self.assertIn('page=2&', request.call_args.args[0])
+        self.assertEqual(discovery['query_url'], request.call_args.args[0])
         self.assertEqual(choices, [(20, 21)])
         self.assertEqual(discovery['provider'], 'iNaturalist API v1')
 

@@ -22,6 +22,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode, urlparse
 
 from .inaturalist_audio import INATURALIST_API, _sound_request
+from .inaturalist_media import has_named_credit, is_sensitive_observation
 from .system import utc_now
 
 SCHEMA = "eprs.wildlife-insights/v3"
@@ -420,16 +421,6 @@ def generalize_place(place_guess: str | None, *, sensitive: bool = False) -> str
     return ", ".join(parts[-3:])
 
 
-def is_sensitive_observation(obs: dict[str, Any]) -> bool:
-    taxon = obs.get("taxon") or {}
-    return bool(
-        obs.get("coordinates_obscured")
-        or obs.get("geoprivacy") in {"obscured", "private"}
-        or obs.get("taxon_geoprivacy") in {"obscured", "private"}
-        or taxon.get("threatened")
-    )
-
-
 def _annotation_counts(observations: list[dict[str, Any]]) -> dict[tuple[int, int], int]:
     """Count sampled records with each recognized attribute/value pair."""
     counts: dict[tuple[int, int], int] = {}
@@ -473,8 +464,8 @@ def summarize_observer_independence(observations: list[dict[str, Any]]) -> dict[
             continue
         if sample_obs is None:
             sample_obs = obs
-        if is_sensitive_observation(obs):
-            sensitive_any = True
+        sensitive = is_sensitive_observation(obs)
+        sensitive_any |= sensitive
         user = obs.get("user") or {}
         user_id = user.get("id") or obs.get("user_id")
         if type(user_id) is not int or user_id <= 0:
@@ -482,7 +473,7 @@ def summarize_observer_independence(observations: list[dict[str, Any]]) -> dict[
         login = user.get("login")
         login = login.strip().casefold() if isinstance(login, str) else ""
         obs_date = str(obs.get("observed_on") or "")[:10]
-        if obs_date:
+        if obs_date and not sensitive:
             dates.add(obs_date)
         if user_id or login:
             known_records.append((user_id, login, obs_date))
@@ -548,7 +539,7 @@ def extract_commercial_sounds(observations: list[dict[str, Any]]) -> list[dict[s
                 continue
             license_code = (sound.get("license_code") or "").strip().lower()
             attribution = (sound.get("attribution") or "").strip()
-            if license_code == "cc0" or (license_code == "cc-by" and attribution):
+            if license_code == "cc0" or (license_code == "cc-by" and has_named_credit(attribution)):
                 seen_sound_ids.add(sound_id)
                 found.append(
                     {
@@ -559,7 +550,7 @@ def extract_commercial_sounds(observations: list[dict[str, Any]]) -> list[dict[s
                         "content_type": sound.get("file_content_type"),
                         "license_code": license_code,
                         "attribution": attribution or "CC0 contributor",
-                        "observed_on": obs.get("observed_on"),
+                        "observed_on": None if sensitive else obs.get("observed_on"),
                         "generalized_place": generalize_place(obs.get("place_guess"), sensitive=sensitive),
                         "audible_verified": False,
                     }

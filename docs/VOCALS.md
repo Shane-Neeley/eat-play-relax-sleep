@@ -241,7 +241,7 @@ PATH=.eprs-local/raon-opentts-env/bin:$PATH \
   --reference-text "Exact words spoken in the reference sample." \
   --consent-note "Speaker owns this sample and consents to local reference-conditioned speech cues for this song." \
   --text "Maybe mode." --text "Still deciding." \
-  --checkpoint .eprs-local/raon-opentts/checkpoints/1B/model_last.pt \
+  --checkpoint .eprs-local/raon-opentts/checkpoints/Raon-OpenTTS-1B/model_520000.pt \
   --vocoder-dir .eprs-local/raon-opentts/pretrained_models/tts-hifigan-libritts-16kHz \
   --out-dir songs/maybe-mode/audio/raon-v1 \
   --prefix maybe-raon --autotune-preset tight \
@@ -286,7 +286,9 @@ current Space revision when retrievable, CFG, flow steps, text-normalization
 choice, generated voice plan, raw/tuned checksums, and whether an `HF_TOKEN` was
 used without ever storing the token. A 429 is surfaced once and is not retried in
 a loop. Remote render success is still not a listening, rights, release, or
-publication approval; disclose the synthetic voice in upload metadata.
+publication approval; record the synthetic voice provenance in local EPRS
+release metadata. Use the [disclosure guide](PUBLICATION.md#ai-and-altered-content-labels)
+for the version actually being uploaded.
 
 ## Try Bark for less robotic hook vocals
 

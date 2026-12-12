@@ -1,4 +1,5 @@
 from array import array
+from importlib.util import find_spec
 import json
 import math
 from pathlib import Path
@@ -6,26 +7,19 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
-from eprs.delivery import approve_youtube_video, render_youtube
+from eprs.delivery import _has_drawtext, _pillow_card, approve_youtube_video, render_youtube
 from eprs.master import approve_master, render_master
 from eprs.mix import render_mix, review_mix
 from eprs.selection import select_audio
 from eprs.system import new_song, sha256, song_status
 
 
-def _ffmpeg_has_filter(name: str) -> bool:
+def title_cards_available() -> bool:
     ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        return False
-    result = subprocess.run(
-        [ffmpeg, "-hide_banner", "-filters"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return f" {name} " in result.stdout
+    return bool(ffmpeg and shutil.which("ffprobe") and (_has_drawtext(ffmpeg) or find_spec("PIL")))
 
 
 def tone_wav(path: Path, seconds: float = 0.2) -> None:
@@ -80,10 +74,14 @@ def lossless_master(root: Path, song: Path) -> Path:
     return master
 
 
-@unittest.skipUnless(
-    shutil.which("ffmpeg") and shutil.which("ffprobe") and _ffmpeg_has_filter("drawtext"),
-    "FFmpeg with drawtext required for title-card rendering",
-)
+class TitleCardDependencyTests(unittest.TestCase):
+    def test_missing_pillow_explains_how_to_enable_the_fallback(self):
+        with patch.dict("sys.modules", {"PIL": None}):
+            with self.assertRaisesRegex(RuntimeError, "--extra titles"):
+                _pillow_card("Test", 640, 360, "000000", "ffffff", 36, None)
+
+
+@unittest.skipUnless(title_cards_available(), "FFmpeg, FFprobe and either drawtext or Pillow required")
 class YouTubeDeliveryTests(unittest.TestCase):
     def test_youtube_requires_approval_then_renders_and_records_review(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -144,6 +142,38 @@ class YouTubeDeliveryTests(unittest.TestCase):
             self.assertEqual(status["inventory"]["videos_pending_review"], 0)
             self.assertEqual(status["inventory"]["videos_approved"], 1)
             self.assertEqual(status["attention"], [])
+
+    @unittest.skipUnless(find_spec("PIL"), "Pillow required for the title fallback")
+    @patch("eprs.delivery._has_drawtext", return_value=False)
+    def test_fallback_encodes_readable_centered_text_with_margins(self, _drawtext):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            song = new_song(root, "Portable Title")
+            master = lossless_master(root, song)
+            approve_master(song, master, "Delivery test fixture.")
+            spec = root / "youtube.json"
+            title = "100% of the frogs showed up for the bass audition"
+            spec.write_text(json.dumps({
+                "schema": "eprs.youtube/v1", "title": title, "intent": "Exercise fallback layout.",
+                "master": str(master.relative_to(song)),
+                "visual": {"background_color": "000000", "font_size": 52},
+                "output": {"width": 640, "height": 360, "fps": 24},
+            }))
+            video, sidecar = render_youtube(spec, song)
+            recipe = json.loads(sidecar.read_text())["recipe"]
+            raster = recipe["visual"]["raster"]
+            self.assertEqual(raster["renderer"], "Pillow")
+            self.assertGreater(len(raster["lines"]), 1)
+            self.assertEqual(" ".join(raster["lines"]), title)
+            self.assertEqual(render_youtube(spec, song), (video, sidecar))
+            frame = subprocess.check_output([
+                "ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-frames:v", "1",
+                "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1",
+            ])
+            lit = [divmod(i, 640) for i, value in enumerate(frame) if value > 180]
+            self.assertGreater(len(lit), 1000)
+            self.assertTrue(all(30 < x < 610 and 30 < y < 330 for y, x in lit))
+            self.assertFalse(list(video.parent.glob(".*.title.*")))
 
     def test_youtube_rejects_master_outside_song(self):
         with tempfile.TemporaryDirectory() as folder:

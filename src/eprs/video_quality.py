@@ -168,7 +168,9 @@ def analyze_video(
         samples: list[dict[str, Any]] = []
         previous_gray = None
         for frame_index in indices:
-            capture.set(cv2.CAP_PROP_POS_FRAMES, float(frame_index))
+            if not capture.set(cv2.CAP_PROP_POS_FRAMES, float(frame_index)):
+                # A sequential read after a failed seek can return an unrelated frame.
+                continue
             ok, frame = capture.read()
             if not ok or frame is None:
                 continue

@@ -79,7 +79,7 @@ def _normalize_source_audit(review, source, start, duration):
     normalized = dict(review)
     normalized.update({
         'source_kind': 'real-animal-recording',
-        'reviewer': 'openclaw',
+        'reviewer': review.get('reviewer') or 'EPRS automated iNaturalist source audit',
         'method': 'iNaturalist source-document inspection plus generic acoustic audit; no perceptual listening',
         'identity_basis': 'iNaturalist observation taxon metadata; acoustic heuristics do not identify the species or call',
         'source_url': provenance_url,
@@ -114,15 +114,16 @@ def _audibility_review(song, review, *, source, master, start, duration, kind):
 
     method = review.get('method')
     description = review.get('description')
+    current = kind == 'call' or review.get('master_sha256') == sha256(master)
+    if current and (review.get('animal_audible') is False or review.get('decision') == 'reject'):
+        raise ValueError(f'{kind} review rejected animal audibility. Replace or re-review the passage.')
     valid = (
         review.get('animal_audible') is True
         and method in {'human-listening', 'audio-model'}
         and isinstance(description, str)
         and len(description.strip()) >= 12
     )
-    if kind == 'mix' and review.get('master_sha256') != sha256(master):
-        valid = False
-    if not valid:
+    if not current or not valid:
         warnings.append(f'{kind} audibility review is absent, incomplete, or not bound to the reviewed audio')
         return {'status': 'not-attested', 'method': method if isinstance(method, str) else None}, warnings
 
@@ -156,6 +157,9 @@ def verify(song: Path, value, master: Path):
             raise ValueError('Animal source entry must be an object')
         source = _file(song, item.get('source'))
         review = json.loads(_file(song, item.get('review')).read_text())
+        # A pending legacy audit is uncertain. An explicit rejection is negative evidence.
+        if review.get('decision') == 'reject':
+            raise ValueError('Animal source review rejected this recording. Replace or re-review it.')
         review = _normalize_source_audit(review, source, item.get('presence', {}).get('source_start', -1),
                                          item.get('presence', {}).get('duration', -1))
         if review.get('source_kind') != 'real-animal-recording' or review.get('source', {}).get('sha256') != sha256(source):

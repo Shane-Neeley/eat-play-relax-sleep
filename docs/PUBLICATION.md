@@ -12,6 +12,33 @@ This boundary keeps three facts separate:
 3. An append-only receipt records caller-declared external state after a
    separately authorized action; it does not rewrite the local release manifest.
 
+## AI and altered-content labels
+
+Decide from the finished export. Save the decision with the release evidence.
+A model used for research, transcription, analysis or a discarded take does
+not make an authored song AI-generated.
+
+| Material in this cut | YouTube decision |
+| --- | --- |
+| Authored scores, conventional synthesis, samples, field recordings, illustrations or normal pitch correction of a performance | Leave the synthetic-media flag off when these are the only techniques involved. Skip generic AI disclaimers. |
+| Your own voice cloned for a spoken voiceover or dub | YouTube lists this as an exception. Keep consent and provenance private. |
+| A generated sung lead, including a tuned clone, or a generated musical part central to a song | Treat it as generated music. Use the required disclosure for that upload. A human-authored score or tuning pass does not remove the generated performance. |
+| Realistic fabricated people, events or places, or a materially altered real scene | Check the specific asset and obtain any needed clearance and disclosure before upload. |
+
+Use [YouTube’s creator guidance](https://support.google.com/youtube/answer/14328491)
+for Studio or the upload flag. Music partners also have
+[delivery rules for partial and full generation](https://support.google.com/youtube/answer/17124251).
+If the intended release must stay conventional, select a cleared conventional
+take. For another platform, check its policy for that cut independently. Keep
+accurate credits and distinguish illustrative material from field evidence.
+
+Set `youtube.contains_synthetic_media` in the release recipe to the JSON
+boolean `true` or `false` after checking that cut. This binds the decision
+to the package and passes it to `recipe.metadata` in the handoff. An omitted
+field means unreviewed. Resolve it before upload. In Studio, check the AI use
+answer. For the YouTube channel CLI, pass `--contains-synthetic-media` only
+for a positive decision. Recheck the answer when the soundtrack or edit changes.
+
 ## Prepare exact uploader inputs
 
 After `eprs release` succeeds:

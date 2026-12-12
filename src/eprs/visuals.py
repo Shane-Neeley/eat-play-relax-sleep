@@ -6,9 +6,13 @@ import json
 import math
 import os
 from pathlib import Path
+import random
+import re
+import secrets
 import signal
 import shutil
 import subprocess
+import tempfile
 import time
 
 from .inaturalist_photo import verify_inaturalist_photo
@@ -19,6 +23,21 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 VISUALS_ROOT = REPO_ROOT / "visuals"
 DEFAULT_RENDER_TIMEOUT_SECONDS = 1_800.0
 RENDER_CONCURRENCY = 4
+WORLDS = ("portal", "ribbons", "constellation", "meadow")
+
+REMOTION_MOTIFS = (
+    "octopus-ink", "pillow-fight", "pull-me-in", "jamaica-reggae",
+    "paper-score", "rare-signal-atlas", "five-pane-door", "magnetic-dust",
+    "cloud-braid", "screenprint-count", "squirrel-pines", "cricket-pulse",
+)
+# Keep shader IDs in the same order as visuals/vgpu-render.mjs, starting at 1.
+VGPU_MOTIFS = (
+    "rare-signal-atlas", "cloud-braid", "paper-score", "screenprint-count",
+    "cricket-pulse", "eclipse-shadow", "paper-pond", "tide-pool", "liquid-glass",
+    "caustic-cipher", "prism-beams", "particle-trails", "hard-light",
+    "mountain-river-light", "floor-pulse",
+)
+RENDERER_MOTIFS = {"remotion": REMOTION_MOTIFS, "vgpu": VGPU_MOTIFS}
 
 PALETTES = {
     "neon": ["#ff7657", "#62c6cf", "#f2bd63", "#efe6d8"],
@@ -32,23 +51,31 @@ PALETTES = {
 }
 
 
-def compile_prompt(prompt: str, title: str, seed: int = 1) -> dict:
+def compile_prompt(prompt: str, title: str, seed: int = 1, *, explore: bool = False) -> dict:
     """Compile a free prompt into a conservative visual score agents can refine."""
     lowered = prompt.lower()
-    if any(word in lowered for word in ("meadow", "grass", "sunlit", "sunny", "wildflower", "firefly", "cricket")):
+    rng = random.Random(seed) if explore else None
+    requested = re.search(r"\b(portal|ribbons?|constellation|meadow)\b", lowered) if explore else None
+    field = any(word in lowered for word in ("animal", "bird", "frog", "cicada", "wildlife", "field recording", "organism"))
+    if requested:
+        world = "ribbons" if requested[0] == "ribbon" else requested[0]
+    elif any(word in lowered for word in ("meadow", "grass", "sunlit", "sunny", "wildflower", "firefly", "cricket")):
         world = "meadow"
     elif any(word in lowered for word in ("constellation", "star", "nodes", "circuit")):
         world = "constellation"
-    elif any(word in lowered for word in ("animal", "bird", "frog", "cricket", "cicada", "wildlife", "field recording", "organism", "nature")):
+    elif not explore and (field or "nature" in lowered):
         world = "constellation"
-    elif any(word in lowered for word in (
-        "ribbon", "liquid", "tape", "wave", "flow", "family", "voice", "voices",
-        "guitar", "breath", "organic", "hand-played",
-    )):
+    elif any(word in lowered for word in ("ribbon", "liquid", "tape", "wave", "flow")):
+        world = "ribbons"
+    elif rng:
+        # An animal or instrument alone needn't dictate how the picture moves.
+        world = rng.choice(WORLDS)
+    elif any(word in lowered for word in ("family", "voice", "guitar", "breath", "organic", "hand-played")):
         world = "ribbons"
     else:
         world = "portal"
-    palette_name = next((name for name in PALETTES if name in lowered), "neon")
+    palette_name = next((name for name in PALETTES if name in lowered), None)
+    palette_name = palette_name or (rng.choice(list(PALETTES)) if rng else "neon")
     speed = 0.72
     if any(word in lowered for word in ("slow", "patient", "drift", "sleep")):
         speed = 0.34
@@ -75,7 +102,9 @@ def compile_prompt(prompt: str, title: str, seed: int = 1) -> dict:
     }
     if any(word in lowered for word in ("cricket", "chirp", "firefly", "meadow pulse")):
         score["motif"] = "cricket-pulse"
-    elif any(word in lowered for word in ("animal", "bird", "frog", "cicada", "wildlife", "field recording", "organism")):
+    elif (field and not explore) or (explore and "atlas" in lowered):
+        # The Remotion atlas carries example labels. Only add it to a new
+        # exploratory field study when the prompt specifically requests it.
         score["motif"] = "rare-signal-atlas"
     elif any(word in lowered for word in ("paper", "notebook", "score", "lyric sheet")):
         score["motif"] = "paper-score"
@@ -91,23 +120,41 @@ def compile_prompt(prompt: str, title: str, seed: int = 1) -> dict:
         score["motif"] = "pull-me-in"
     elif any(word in lowered for word in ("jamaica", "jamaican", "reggae", "dancehall")):
         score["motif"] = "jamaica-reggae"
+    if rng:
+        if not show_typography and score.get("motif") not in {"cloud-braid", "cricket-pulse"}:
+            score.pop("motif", None)
+        if "motif" not in score and rng.choice((True, False)):
+            score["motif"] = "cloud-braid"
+        score["motion"]["feedback"] = round(rng.uniform(0.25, 0.8), 3)
+        score["motion"]["rotation"] = round(rng.uniform(0.05, 0.65), 3)
     return score
 
 
-def write_prompt_score(prompt: str, title: str, seed: int, output: str | Path) -> Path:
+def write_prompt_score(prompt: str, title: str, seed: int | None, output: str | Path,
+                       *, explore: bool = False) -> Path:
+    if seed is None:
+        seed = secrets.randbits(31) if explore else 1
     destination = Path(output)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(compile_prompt(prompt, title, seed), indent=2) + "\n")
+    destination.write_text(json.dumps(compile_prompt(prompt, title, seed, explore=explore), indent=2) + "\n")
     return destination
 
 
-def validate_spec(candidate: dict) -> dict:
+def validate_spec(candidate: dict, *, renderer: str | None = None) -> dict:
     if candidate.get("schema") != "eprs.visual/v1":
         raise ValueError("visual score must use schema eprs.visual/v1")
-    if candidate.get("world") not in {"portal", "ribbons", "constellation", "meadow"}:
+    if candidate.get("world") not in WORLDS:
         raise ValueError("visual world must be portal, ribbons, constellation, or meadow")
-    if candidate.get("motif") not in {None, "octopus-ink", "pillow-fight", "pull-me-in", "jamaica-reggae", "paper-score", "rare-signal-atlas", "five-pane-door", "magnetic-dust", "cloud-braid", "screenprint-count", "squirrel-pines", "cricket-pulse", "eclipse-shadow", "paper-pond", "tide-pool", "liquid-glass", "caustic-cipher", "prism-beams", "particle-trails", "hard-light", "mountain-river-light", "floor-pulse"}:
-        raise ValueError("visual motif is not supported by the renderer")
+    motif = candidate.get("motif")
+    if motif is not None:
+        compatible = [name for name, motifs in RENDERER_MOTIFS.items() if motif in motifs]
+        if not compatible:
+            raise ValueError(f"unknown visual motif {motif!r}")
+        if renderer is not None and renderer not in compatible:
+            suggestion = f"Use --renderer {compatible[0]} or choose another motif"
+            if candidate.get("photographs") and renderer == "remotion":
+                suggestion = "Choose a Remotion motif to retain photographs"
+            raise ValueError(f"{renderer} does not render visual motif {motif!r}. {suggestion}")
     cards = candidate.get("cards")
     if cards is not None:
         valid_cards = (
@@ -157,6 +204,30 @@ def validate_spec(candidate: dict) -> dict:
     return candidate
 
 
+def write_renderer_props(build_dir: Path, title: str, suffix: str, props: dict) -> Path:
+    """Keep each invocation's exact inputs for inspection, including concurrent variants."""
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=build_dir, prefix=slugify(title)[:80] + "-", suffix=suffix, delete=False
+    ) as handle:
+        json.dump(props, handle, indent=2)
+        handle.write("\n")
+    return Path(handle.name)
+
+
+def _stage_media(source: Path, cached: Path, digest: str) -> None:
+    # Concurrent renderers must never see a partial copy under a verified media name.
+    if cached.is_file() and sha256(cached) == digest:
+        return
+    # Remotion copies its public tree during bundling. Keep partial files outside it.
+    staging_root = VISUALS_ROOT if cached.is_relative_to(VISUALS_ROOT) else cached.parent
+    with tempfile.TemporaryDirectory(dir=staging_root) as temporary:
+        staged = Path(temporary) / cached.name
+        shutil.copy2(source, staged)
+        if sha256(staged) != digest:
+            raise ValueError(f"media changed during staging: {source.name}")
+        staged.replace(cached)
+
+
 def _stage_inaturalist_photographs(
     spec: dict,
     spec_file: Path,
@@ -173,8 +244,7 @@ def _stage_inaturalist_photographs(
         )
         digest = sha256(path)
         cached = media_dir / f"inat-{digest[:16]}{path.suffix.lower()}"
-        if not cached.exists():
-            shutil.copy2(path, cached)
+        _stage_media(path, cached, digest)
         photo = record["photo"]
         source_record = record["source"]
         taxon = source_record.get("taxon") if isinstance(source_record.get("taxon"), dict) else {}
@@ -278,15 +348,18 @@ def _run_renderer(command: list[str], timeout_seconds: float) -> subprocess.Comp
 
 def render_visual(spec_path: str | Path, audio_path: str | Path, output: str | Path,
                   seconds: float | None = None, quality: str = "draft",
-                  timeout_seconds: float = DEFAULT_RENDER_TIMEOUT_SECONDS) -> tuple[Path, Path]:
+                  timeout_seconds: float = DEFAULT_RENDER_TIMEOUT_SECONDS,
+                  orientation: str = "landscape") -> tuple[Path, Path]:
     if quality not in {"draft", "full"}:
         raise ValueError("visual quality must be draft or full")
+    if orientation not in {"landscape", "portrait"}:
+        raise ValueError("visual orientation must be landscape or portrait")
     spec_file, audio_file = Path(spec_path).resolve(), Path(audio_path).resolve()
     if not spec_file.is_file():
         raise FileNotFoundError(spec_file)
     if not audio_file.is_file():
         raise FileNotFoundError(audio_file)
-    spec = validate_spec(json.loads(spec_file.read_text()))
+    spec = validate_spec(json.loads(spec_file.read_text()), renderer="remotion")
     duration = _duration(audio_file)
     if seconds is not None:
         if seconds <= 0:
@@ -298,8 +371,7 @@ def render_visual(spec_path: str | Path, audio_path: str | Path, output: str | P
     media_dir.mkdir(parents=True, exist_ok=True)
     audio_hash = sha256(audio_file)
     cached_audio = media_dir / f"{audio_hash[:16]}{audio_file.suffix.lower()}"
-    if not cached_audio.exists():
-        shutil.copy2(audio_file, cached_audio)
+    _stage_media(audio_file, cached_audio, audio_hash)
     render_spec, photograph_provenance = _stage_inaturalist_photographs(
         spec, spec_file, media_dir
     )
@@ -310,12 +382,12 @@ def render_visual(spec_path: str | Path, audio_path: str | Path, output: str | P
     }
     build_dir = REPO_ROOT / "build" / "visuals"
     build_dir.mkdir(parents=True, exist_ok=True)
-    name = slugify(spec.get("title", spec_file.stem))
-    props_file = build_dir / f"{name}-{audio_hash[:8]}-{sha256(spec_file)[:8]}.props.json"
-    props_file.write_text(json.dumps(props, indent=2) + "\n")
+    props_file = write_renderer_props(build_dir, spec.get("title", spec_file.stem), ".props.json", props)
     remotion = VISUALS_ROOT / "node_modules" / ".bin" / "remotion"
     if not remotion.is_file():
         raise RuntimeError("visual dependencies are not installed; run 'make visuals-install'")
+    package = VISUALS_ROOT / "node_modules" / "remotion" / "package.json"
+    version = json.loads(package.read_text())["version"] if package.is_file() else "unknown"
     destination = Path(output).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     command = [
@@ -326,6 +398,9 @@ def render_visual(spec_path: str | Path, audio_path: str | Path, output: str | P
         f"--crf={'23' if quality == 'draft' else '17'}",
         f"--concurrency={RENDER_CONCURRENCY}",
     ]
+    if orientation == "portrait":
+        # Change the composition's canvas before layout and draft scaling.
+        command.extend(["--width=1080", "--height=1920"])
     if quality == "draft":
         command.append("--scale=0.5")
     else:
@@ -350,7 +425,9 @@ def render_visual(spec_path: str | Path, audio_path: str | Path, output: str | P
             "attribution_embedded": bool(photograph_provenance),
         },
         "duration_seconds": duration, "duration_frames": duration_frames, "fps": fps,
-        "quality": quality, "renderer": "Remotion 4.0.504 + custom EPRS SVG engine",
+        "quality": quality, "orientation": orientation,
+        "renderer": f"Remotion {version} + custom EPRS SVG engine",
+        "renderer_props": props_file.name,
         "performance": {
             "elapsed_seconds": elapsed_seconds,
             "concurrency": RENDER_CONCURRENCY,

@@ -77,7 +77,8 @@ if (!chrome) {
 if (!chrome) throw new Error("Chrome/Chromium was not found. Set CHROME_BIN or pass --chrome PATH.");
 
 await mkdir(outputDir, {recursive: true});
-const server = spawn(process.execPath, [path.join(here, "server.mjs")], {stdio: ["ignore", "pipe", "inherit"]});
+const server = spawn(process.execPath, [path.join(here, "server.mjs"),
+  "--score", scorePath, ...(controlsPath ? ["--controls", controlsPath] : [])], {stdio: ["ignore", "pipe", "inherit"]});
 let ws;
 let browser;
 const profile = await mkdtemp(path.join(os.tmpdir(), "eprs-three-atlas-chrome-"));
@@ -93,7 +94,7 @@ try {
   });
 
   browser = spawn(chrome, [
-    "--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-background-timer-throttling",
+    "--headless=new", "--mute-audio", "--disable-dev-shm-usage", "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--enable-unsafe-webgpu",
     "--enable-webgpu-developer-features", "--ignore-gpu-blocklist", "--remote-debugging-port=0",
     `--user-data-dir=${profile}`, `--window-size=${atlas.output.width},${atlas.output.height}`, "about:blank",
