@@ -186,3 +186,86 @@ test('one HTTP 429 stops further requests across the run', async (t) => {
   assert.equal(transport.mock.callCount(), 1);
   assert.ok(r.errors.some((e) => e.includes('429')));
 });
+
+test('latitude_creep flags a watch species far above earlier years after allowing for effort', async (t) => {
+  const wrasse = taxon(102081, 'Halichoeres semicinctus', { iconic_taxon_name: 'Actinopterygii', preferred_common_name: 'Rock Wrasse' });
+  const navanax = taxon(49848, 'Navanax inermis', { iconic_taxon_name: 'Mollusca' });
+  const dolphin = taxon(98531, 'Coryphaena hippurus', { iconic_taxon_name: 'Actinopterygii' });
+  const star = taxon(49699, 'Pisaster ochraceus', { iconic_taxon_name: 'Animalia' });
+  const at = (id, login, lat, extra = {}) => ({ ...obs(id, wrasse), user: { login }, geojson: { coordinates: [-121.9, lat] }, ...extra });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = new URL(url);
+    const p = u.searchParams;
+    const central = p.get('swlat') === '34.5';
+    const year = Number((p.get('d2') || '').slice(0, 4));
+    if (u.pathname.endsWith('species_counts')) {
+      const results = [{ taxon: star, count: year === 2026 ? 3600 : year === 2016 ? 300 : 2000 }];
+      if (central) {
+        const w = year === 2026 ? 22 : year === 2016 ? 4 : 0;
+        if (w) results.push({ taxon: wrasse, count: w });
+        results.push({ taxon: navanax, count: year === 2026 ? 63 : year === 2019 ? 18 : 2 });
+        results.push({ taxon: dolphin, count: year === 2026 ? 5 : 4 });
+      }
+      return { ok: true, status: 200, json: async () => ({ results }) };
+    }
+    const sample = [at(1, 'diver1', 36.61), at(2, 'diver2', 36.6), at(3, 'diver3', 35.37), at(4, 'diver4', 37.2, { geoprivacy: 'obscured' })];
+    return { ok: true, status: 200, json: async () => ({ total_results: sample.length, results: sample }) };
+  });
+  const r = await InatScout.run({ profiles: ['calcurrent'], delayMs: 0, until: '2026-12-11', enrichSounds: 0, enrichPhotos: 0 });
+  assert.equal(r.errors.length, 0, r.errors.join('; '));
+  assert.deepEqual(r.leads.map((l) => l.key), ['latitude_creep:102081:calcurrent:central']);
+  const [lead] = r.leads;
+  assert.match(lead.title, /Rock Wrasse.*22 research-grade records from Point Conception to the Oregon line in 90 days/);
+  assert.match(lead.title, /at most 4 in the same days of any of the previous 10 years \(2016\)/);
+  assert.equal(lead.metrics.effort_adjusted_index, null);
+  assert.equal(lead.metrics.window, '2026-09-13..2026-12-11');
+  assert.equal(lead.metrics.by_year['2016'], 4);
+  assert.equal(lead.metrics.northernmost_lat, 36.61);
+  assert.equal(lead.metrics.observers, 4);
+  assert.ok(lead.caveats.some((c) => c.includes('(2016) had too little effort')));
+  assert.ok(lead.caveats.some((c) => c.includes('hidden locations')));
+  assert.equal(r.requests_used, 2 * 11 + 1);
+  assert.match(InatScout.toMarkdown(r), /by_year=2016:4 .*2026:22/);
+});
+
+test('latitude_creep skips excluded taxa and needs a watch list', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 200, json: async () => ({ results: [] }) }));
+  const watch = { taxa: [102081], reference: [49699], bands: [{ id: 'x', label: 'X', box: { swlat: 1, swlng: 1, nelat: 2, nelng: 2 } }] };
+  const skipped = await InatScout.run({ profiles: ['calcurrent'], profileOverrides: { calcurrent: { ...InatScout.PROFILES.calcurrent, watch } }, exclude: [102081], delayMs: 0, until: '2026-12-11' });
+  assert.equal(skipped.requests_used, 0);
+  const bare = await InatScout.run({ profiles: ['bare'], profileOverrides: { bare: { label: 'Bare', weight: 1, detectors: ['latitude_creep'] } }, delayMs: 0, until: '2026-12-11' });
+  assert.equal(bare.errors.length, 0);
+  assert.equal(bare.requests_used, 0);
+});
+
+test('latitude_creep requires comparable surveys and retains the parent taxon for subspecies', async (t) => {
+  const sub = taxon(111, 'Aa bb cc', { rank: 'subspecies', ancestor_ids: [1, 11] });
+  const watch = { taxa: [11], reference: [12], bands: [{ id: 'coast', label: 'X', box: {} }] };
+  const options = {
+    profiles: ['calcurrent'], profileOverrides: { calcurrent: { ...InatScout.PROFILES.calcurrent, watch } },
+    delayMs: 0, until: '2026-12-12', creepYears: 1, enrichSounds: 0, enrichPhotos: 0,
+  };
+  let prior = 9;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = new URL(url);
+    const recent = u.searchParams.get('d2') === options.until;
+    const results = u.pathname.endsWith('species_counts')
+      ? [{ taxon: sub, count: recent ? 10 : 2 }, { taxon: TAXA[1], count: recent ? 100 : prior }]
+      : [obs(101, sub)];
+    return { ok: true, status: 200, json: async () => ({ results }) };
+  });
+  assert.deepEqual((await InatScout.run(options)).leads, []);
+  prior = 50;
+  const result = await InatScout.run(options);
+  assert.deepEqual(result.errors, []);
+  const [lead] = result.leads;
+  assert.equal(lead.taxon.id, 11);
+  assert.match(lead.links.query, /taxon_id=11&/);
+  assert.equal(lead.metrics.effort_adjusted_index, 2.5);
+  assert.match(lead.caveats.join(' '), /fixed band/);
+  for (const bad of [{ creepYears: Infinity }, { creepDays: 0 }]) {
+    const invalid = await InatScout.run({ ...options, ...bad });
+    assert.match(invalid.errors.join(' '), /positive integer/);
+    assert.equal(invalid.requests_used, 0);
+  }
+});

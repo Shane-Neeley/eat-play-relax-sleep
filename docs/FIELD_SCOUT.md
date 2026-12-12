@@ -22,7 +22,8 @@ a lyric.
   record for an area plus a worldwide poleward-record test, dead-animal spikes
   measured against the same dates in earlier years with a location cluster,
   observer write-ups about leucistic, gynandromorph, hybrid or vagrant animals,
-  and worldwide first-ever or long-gap records.
+  worldwide first-ever or long-gap records, and a watch list of warm-water
+  species turning up north of Point Conception.
 
 All of them feed one queue, `.eprs-local/scout/QUEUE.md`, so the same animal is
 not made twice. Pass taxa that are already planned with `--exclude`.
@@ -32,11 +33,12 @@ not made twice. Pass taxa that are already planned with `--exclude`.
 Node 18+ on the Mac, from this checkout:
 
 ```sh
-node scripts/inat-scout.mjs --profiles pnw,oregon,world \
+node scripts/inat-scout.mjs --profiles pnw,oregon,world,calcurrent \
   --out .eprs-local/scout/$(date +%F) --ledger .eprs-local/scout/ledger.jsonl
 ```
 
 Options: `--detectors surge,die_off`, `--until YYYY-MM-DD`, `--days 8`,
+`--creepDays 90`, `--creepYears 10`,
 `--budget 450`, `--exclude <taxon ids already planned>`. A full run uses about
 300 requests and takes six to eight minutes at iNaturalist's one-request-per-second
 pace. It writes `leads.json` and `LEADS.md` and appends reported lead keys to
@@ -56,6 +58,7 @@ script whenever it changes so cached copies refresh.
 | `pnw` | Portland metro box (44.75 to 45.95 N, 123.40 to 121.65 W) | surge, off_season, off_season_flowering, first_for_area |
 | `oregon` | Oregon (place 10), including the coast and high desert | all seven |
 | `world` | Worldwide | die_off, oddity, rare_record |
+| `calcurrent` | Two bands north of Point Conception: 34.5 to 42 N and 42 to 62 N | latitude_creep, with a watch list of 32 warm-water species and six common residents as the effort basket |
 
 Add a profile in `PROFILES` for a trip, a new home base or a region in the news.
 
@@ -70,6 +73,9 @@ Add a profile in `PROFILES` for a trip, a new home base or a region in the news.
 | `die_off` | Are dead-annotated records of a species several times the usual share for these dates? | Several reports of one carcass, survey projects, molts annotated as dead |
 | `oddity` | Does an observer describe a leucistic, melanistic, gynandromorph, hybrid, vagrant or first-record animal? | It is the observer's claim, not a community finding |
 | `rare_record` | Is a popular recent record of a species with almost no iNaturalist history the first ever, or the first in eight or more years? | Rarely photographed is not the same as rare |
+| `latitude_creep` | Did a watch species set a 90-day reporting high in this fixed band compared with the same dates over ten years, even after scaling by resident reports? | One animal may generate many records. Intertidal reporting can miss changes in dive effort. A peak alone cannot establish a range shift |
+
+The coastal detector requires resident reports this season and at least one earlier year with a positive resident count at least 10% as large. It compares raw counts with all prior years and ratios with comparable years only. The observer and latitude summaries cover the 50 most recent reports at most.
 
 A zero historical count has no fold change. For a mortality lead, check how many individual animals an independent source confirms. The scout omits hidden locations from maps, clusters and poleward tests. If iNaturalist returns HTTP 429, the run saves its completed detectors and stops querying the API.
 

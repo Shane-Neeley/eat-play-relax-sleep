@@ -2,8 +2,9 @@
 //
 // Finds observations that break a pattern: animals active in the wrong month,
 // plants flowering out of season, first records for an area, poleward records,
-// spikes in dead animals, write-ups describing unusual individuals, and rarely
-// documented species. It ranks leads. A person or agent still verifies each one.
+// spikes in dead animals, write-ups describing unusual individuals, rarely
+// documented species, and seasonal peaks in coastal records. It
+// ranks leads. A person or agent still verifies each one.
 //
 // No dependencies. Runs two ways:
 //   Node 18+:  node scripts/inat-scout.mjs --profiles pnw,oregon,world \
@@ -16,7 +17,7 @@
 //
 // See docs/FIELD_SCOUT.md for what each detector means and what it cannot show.
 (() => {
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.1';
   const API = 'https://api.inaturalist.org/v1';
   const WEB = 'https://www.inaturalist.org/observations';
   const DAY = 86400000;
@@ -52,15 +53,42 @@
       weight: 1,
       detectors: ['die_off', 'oddity', 'rare_record'],
     },
+    calcurrent: {
+      label: 'California Current north of Point Conception',
+      weight: 1.1,
+      detectors: ['latitude_creep'],
+      watch: {
+        // Watch list for seasonal counts: argonaut,
+        // southern opalescent nudibranch, bigscale goatfish, threadfin jack, dolphinfish,
+        // Humboldt squid, green, olive ridley and loggerhead turtles, pyrosome, California
+        // aglaja, Spanish shawl, Hilton's aeolid, California yellowtail, smooth hammerhead,
+        // Guadalupe fur seal, purple-striped sea nettle, Kellet's whelk, spiny lobster,
+        // giant seahorse, blue-footed and Nazca boobies, California moray, rock wrasse,
+        // California chromodorid, white-speckled dorid, Cortez rainbow wrasse, Munk's devil
+        // ray, Pacific barracuda, pelagic red crab, garibaldi, halfmoon.
+        taxa: [253674, 494603, 188160, 1360076, 98531, 123962, 39659, 39670, 39665, 51108,
+          49848, 194495, 48724, 1316790, 56765, 41746, 69839, 125663, 61371, 102824, 3786,
+          56768, 317127, 102081, 469723, 467284, 49493, 105924, 47262, 1426070, 53693, 105388],
+        // Intertidal reporting proxies: ochre star, aggregating anemone,
+        // California mussel, purple shore crab, purple urchin, gooseneck barnacle.
+        reference: [49699, 52564, 62806, 48342, 48035, 48786],
+        bands: [
+          { id: 'central', label: 'Point Conception to the Oregon line', box: { swlat: 34.5, swlng: -126, nelat: 42, nelng: -119 } },
+          { id: 'north', label: 'Oregon to Alaska', box: { swlat: 42, swlng: -170, nelat: 62, nelng: -122 } },
+        ],
+      },
+    },
   };
 
   const DEFAULTS = {
-    profiles: ['pnw', 'oregon', 'world'],
+    profiles: ['pnw', 'oregon', 'world', 'calcurrent'],
     until: null,          // YYYY-MM-DD, default today (UTC)
     days: 8,              // recent window for most detectors
     dieOffDays: 14,
     oddityDays: 21,
     priorYears: 5,
+    creepDays: 90,        // latitude_creep compares a season, not a week
+    creepYears: 10,
     budget: 450,          // hard cap on API requests per run
     delayMs: 1300,        // iNaturalist asks for about one request per second; other agents share the IP
     timeoutMs: 30000,     // abandon a hung request, then retry it once
@@ -79,6 +107,7 @@
       firstMaxPrior: 2,
       dieOffLocalMin: 3, dieOffWorldMin: 12, dieOffIndex: 2,
       rareMaxTotal: 120, rareGapYears: 8,
+      creepMinCount: 3, creepFold: 2, creepIndex: 2, creepMinRefShare: 0.1,
     },
     oddityTerms: ODDITY_TERMS,
     profileOverrides: {}, // e.g. { fortrock: { label, box, weight, detectors } }
@@ -522,6 +551,78 @@
     return leads;
   }
 
+  // Compare the same season in fixed coastal bands. Resident records are a
+  // rough proxy for reporting effort. These counts cannot detect movement.
+  async function latitudeCreep(ctx, p) {
+    const { c, cfg, th } = ctx;
+    const w = p.watch || {};
+    const taxa = (w.taxa || []).filter((id) => !ctx.skip(id));
+    const ref = w.reference || [];
+    if (!taxa.length || !ref.length || !(w.bands || []).length) return [];
+    for (const key of ['creepYears', 'creepDays']) {
+      if (!Number.isSafeInteger(cfg[key]) || cfg[key] < 1) throw new Error(`${key} must be a positive integer`);
+    }
+    const ids = [...new Set([...taxa, ...ref])];
+    const wins = windows({ priorYears: cfg.creepYears }, ctx.until, cfg.creepDays);
+    const flagged = [];
+    for (const band of w.bands) {
+      const years = [];
+      for (const win of wins) {
+        const m = await countsByIds(c, { ...RG, ...band.box, d1: win.d1, d2: win.d2 }, ids);
+        years.push({ ...win, m, ref: ref.reduce((a, id) => a + m.get(id), 0) });
+      }
+      const [now, ...prior] = years;
+      if (!now.ref) continue;
+      const comparable = prior.filter((y) => y.ref > 0 && y.ref >= th.creepMinRefShare * now.ref);
+      if (!comparable.length) continue;
+      for (const id of taxa) {
+        const n = now.m.get(id);
+        if (n < th.creepMinCount) continue;
+        const top = prior.reduce((a, y) => (!a || y.m.get(id) > a.m.get(id) ? y : a), null);
+        const priorMax = top ? top.m.get(id) : 0;
+        if (n < th.creepFold * priorMax) continue;
+        const best = Math.max(0, ...comparable.map((y) => y.m.get(id) / y.ref));
+        const index = best > 0 ? (n / now.ref) / best : null;
+        if (index !== null && index < th.creepIndex) continue;
+        flagged.push({ id, band, n, now, prior, comparable, priorMax, priorMaxYear: priorMax ? top.year : null, index });
+      }
+    }
+    flagged.sort((a, b) => (b.index ?? 1e6) - (a.index ?? 1e6) || b.n - a.n);
+    const leads = [];
+    for (const f of flagged.slice(0, 6)) {
+      const res = await c.get('/observations', { ...RG, ...f.band.box, taxon_id: f.id, d1: f.now.d1, d2: f.now.d2, per_page: 50, order_by: 'observed_on', order: 'desc' });
+      const raw = res.results || [];
+      const obs = raw.map(obsInfo);
+      const located = obs.filter((o) => o.lat !== null);
+      const north = located.reduce((a, o) => (!a || o.lat > a.lat ? o : a), null);
+      const st = observerStats(obs);
+      const own = raw.find((o) => o.taxon && o.taxon.id === f.id);
+      const t = taxonInfo(own && own.taxon) || { id: f.id, name: `taxon ${f.id}`, common: null, iconic: null };
+      const byYear = Object.fromEntries([f.now, ...f.prior].map((y) => [y.year, y.m.get(f.id)]));
+      const before = f.priorMax
+        ? `at most ${f.priorMax} in the same days of any of the previous ${cfg.creepYears} years (${f.priorMaxYear})`
+        : `none in the same days of the previous ${cfg.creepYears} years`;
+      const adjusted = f.index === null ? '' : `; ${round(f.index, 1)} times the highest earlier ratio to resident records`;
+      const topExcluded = f.priorMaxYear && !f.comparable.some((y) => y.year === f.priorMaxYear);
+      leads.push(makeLead(ctx, p, 'latitude_creep', t, pickSample(obs) || north, {
+        key: `latitude_creep:${f.id}:${p.id}:${f.band.id}`,
+        strength: (f.index === null ? 0.9 : clamp(Math.log2(f.index) / 4 + 0.35)) * (st.observers >= 3 ? 1 : 0.6),
+        title: `${name(t)} in a coastal survey band: ${f.n} research-grade records from ${f.band.label} in ${cfg.creepDays} days vs ${before}${adjusted}`,
+        metrics: { window: `${f.now.d1}..${f.now.d2}`, band: f.band.id, count: f.n, prior_max: f.priorMax, prior_max_year: f.priorMaxYear, by_year: byYear, reference_now: f.now.ref, comparable_years: f.comparable.length, effort_adjusted_index: f.index === null ? null : round(f.index, 1), northernmost_lat: north ? round(north.lat, 2) : null, ...st },
+        caveats: [
+          'One fish at a dive site or one stranded turtle can generate many records. The sample covers up to 50 recent reports.',
+          'Higher counts in a fixed band do not establish a range shift. Intertidal reports may track diving or offshore survey effort poorly.',
+          ...(topExcluded ? [`The best earlier year (${f.priorMaxYear}) had too little effort in this band to compare, so the effort index leaves it out.`] : []),
+          ...(obs.some((o) => o.obscured) ? ['Records with hidden locations were left out of the northernmost latitude.'] : []),
+          'The watch list is hand-picked. A species that is not on it cannot show up here.',
+        ],
+        checks: ['Count individuals: compare photos, dates and sites for the same animal.', 'Check GBIF museum and survey records, and drop absence rows: survey datasets such as PISCO list every species on every transect.', 'Find an agency, aquarium or research institute report of the warm water or the species.'],
+        links: { query: webUrl({ ...RG, ...f.band.box, taxon_id: t.id, d1: f.now.d1, d2: f.now.d2 }), all_years: webUrl({ ...RG, ...f.band.box, taxon_id: t.id }) },
+      }));
+    }
+    return leads;
+  }
+
   // ---------- assembly ----------
 
   const name = (t) => (t.common ? `${t.common} (${t.name})` : t.name);
@@ -603,6 +704,7 @@
     surge, off_season: (ctx, p) => offSeason(ctx, p, false),
     off_season_flowering: (ctx, p) => offSeason(ctx, p, true),
     first_for_area: firstForArea, die_off: dieOff, oddity, rare_record: rareRecord,
+    latitude_creep: latitudeCreep,
   };
 
   async function run(options = {}, onLog = () => {}) {
@@ -645,7 +747,7 @@
     try { await enrichPhotos(ctx, top); } catch (e) { errors.push(`photos: ${e.message}`); }
     return {
       version: VERSION, generated_at: new Date().toISOString(), until,
-      config: { profiles: cfg.profiles, days: cfg.days, dieOffDays: cfg.dieOffDays, oddityDays: cfg.oddityDays, priorYears: cfg.priorYears, thresholds: th, oddityTerms: cfg.oddityTerms },
+      config: { profiles: cfg.profiles, days: cfg.days, dieOffDays: cfg.dieOffDays, oddityDays: cfg.oddityDays, priorYears: cfg.priorYears, creepDays: cfg.creepDays, creepYears: cfg.creepYears, thresholds: th, oddityTerms: cfg.oddityTerms },
       requests_used: c.used(), ran, skipped_in_cooldown: skipped, errors, leads: top,
     };
   }
@@ -669,7 +771,8 @@
       }
       const m = { ...l.metrics };
       delete m.month_of_year;
-      L.push(`Metrics: ${Object.entries(m).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+      const show = (v) => (v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a}:${b}`).join(' ') : v);
+      L.push(`Metrics: ${Object.entries(m).map(([k, v]) => `${k}=${show(v)}`).join(', ')}`);
       if (l.sample && l.sample.description) L.push(`Observer note: "${l.sample.description}"`);
       if (l.caveats.length) L.push(`Caveats: ${l.caveats.join(' ')}`);
       if (l.checks.length) L.push(`Checks: ${l.checks.join(' ')}`);
@@ -742,7 +845,7 @@
       opt[k] = v;
     }
     if (opt.help) {
-      console.log('Usage: node inat-scout.mjs [--profiles pnw,oregon,world] [--detectors a,b] [--until YYYY-MM-DD] [--days 8] [--budget 450] [--config FILE] [--out DIR] [--ledger FILE] [--exclude id,id]');
+      console.log('Usage: node inat-scout.mjs [--profiles pnw,oregon,world,calcurrent] [--detectors a,b] [--until YYYY-MM-DD] [--days 8] [--budget 450] [--config FILE] [--out DIR] [--ledger FILE] [--exclude id,id]');
       return;
     }
     let options = {};
@@ -750,7 +853,7 @@
     if (opt.profiles) options.profiles = opt.profiles.split(',');
     if (opt.detectors) options.detectors = opt.detectors.split(',');
     if (opt.until) options.until = opt.until;
-    for (const k of ['days', 'budget', 'dieOffDays', 'oddityDays', 'priorYears', 'maxLeads']) if (opt[k]) options[k] = Number(opt[k]);
+    for (const k of ['days', 'budget', 'dieOffDays', 'oddityDays', 'priorYears', 'creepDays', 'creepYears', 'maxLeads']) if (opt[k]) options[k] = Number(opt[k]);
     if (opt.exclude) options.exclude = opt.exclude.split(',').map(Number);
     if (opt.ledger) {
       try {
