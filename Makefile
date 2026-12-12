@@ -14,8 +14,8 @@ lint: lock-check
 	$(UV_RUN) ruff check src tests scripts
 
 typecheck-python: lock-check
-	# The checked module set includes these optional audio adapters.
-	$(UV_RUN) --extra bioacoustic --extra pedalboard ty check
+	# The checked module set includes optional audio adapters and title cards.
+	$(UV_RUN) --extra bioacoustic --extra pedalboard --extra titles ty check
 
 quality: lint typecheck-python
 
@@ -28,7 +28,7 @@ check: lock-check
 	$(UV_RUN) eprs check examples/beats/sleep-circuit.beat
 
 test: lock-check
-	PYTHONPATH=src $(UV_RUN) python -m unittest discover -s tests -v
+	PYTHONPATH=src $(UV_RUN) --extra titles python -m unittest discover -s tests -v
 	node --test tests-js/*.test.mjs
 
 # Quick control-plane feedback while iterating. Run the full media suite above
