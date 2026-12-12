@@ -17,10 +17,71 @@
 //
 // See docs/FIELD_SCOUT.md for what each detector means and what it cannot show.
 (() => {
-  const VERSION = '1.6.1';
+  const VERSION = '1.7.0';
   const API = 'https://api.inaturalist.org/v1';
   const WEB = 'https://www.inaturalist.org/observations';
   const DAY = 86400000;
+  const HOTSPOT_STUDY = 'https://doi.org/10.1126/sciadv.aeg8389';
+  // Embedded for single-file browser workers. Refresh with scripts/sync_hotspot_samples.py.
+  const HOTSPOT_SAMPLES = [
+    {"id": 1, "name": "California Floristic Province", "sample": "Marin and Sonoma, California", "bbox": [37.85, -123.2, 38.65, -122.4]},
+    {"id": 2, "name": "North American Coastal Plain", "sample": "Tallahassee and surroundings, Florida", "bbox": [30.2, -84.8, 30.75, -83.9]},
+    {"id": 3, "name": "Appalachian Mountains", "sample": "Blue Ridge near Asheville, North Carolina", "bbox": [35, -83.3, 36.2, -81.7]},
+    {"id": 4, "name": "Madrean Pine Oak Woodlands", "sample": "Sierra Madre Occidental near Creel, Mexico", "bbox": [27.5, -107.85, 27.95, -107.4]},
+    {"id": 5, "name": "Caribbean Islands", "sample": "Puerto Rico", "bbox": [17.9, -67.3, 18.55, -65.2]},
+    {"id": 6, "name": "Mesoamerica", "sample": "Chiriquí highlands, Panama", "bbox": [8.35, -82.95, 9, -82.1]},
+    {"id": 7, "name": "Guiana Highlands Forests", "sample": "Gran Sabana, Venezuela", "bbox": [4.5, -62.5, 6.5, -60.8]},
+    {"id": 8, "name": "Tumbes Choco Magdalena", "sample": "Esmeraldas lowlands, Ecuador", "bbox": [0.5, -79.6, 0.9, -79.3]},
+    {"id": 9, "name": "Amazon Basin", "sample": "Iquitos and surroundings, Peru", "bbox": [-4.35, -73.9, -3.15, -72.6]},
+    {"id": 10, "name": "Cerrado", "sample": "Brasília and surroundings, Brazil", "bbox": [-16.35, -48.55, -15.25, -47.3]},
+    {"id": 11, "name": "Tropical Andes", "sample": "Medellín and central Antioquia, Colombia", "bbox": [5.65, -76.15, 6.95, -74.95]},
+    {"id": 12, "name": "Atlantic Forest", "sample": "Serra dos Órgãos near Teresópolis, Brazil", "bbox": [-22.6, -43.45, -22, -42.6]},
+    {"id": 13, "name": "Chilean Winter Rainfall and Valdivian Forests", "sample": "Valdivia and Los Ríos, Chile", "bbox": [-40.45, -73.55, -39.2, -72.05]},
+    {"id": 14, "name": "Mediterranean Basin", "sample": "Montseny and inland Catalonia, Spain", "bbox": [41.55, 1.8, 42.05, 2.65]},
+    {"id": 15, "name": "Western European Coastal Forest", "sample": "Caen and inland Normandy, France", "bbox": [48.8, -1.15, 49.25, -0.1]},
+    {"id": 16, "name": "Alps-Pyrenees-Rhodope Mountains", "sample": "Tyrol near Innsbruck, Austria", "bbox": [46.85, 10.9, 47.65, 11.95]},
+    {"id": 17, "name": "Caucasus", "sample": "Greater Caucasus near Kazbegi, Georgia", "bbox": [42.1, 43.7, 42.9, 45.3]},
+    {"id": 18, "name": "Guinean Forests of West Africa", "sample": "Kakum and surroundings, Ghana", "bbox": [5.3, -1.7, 5.9, -1.25]},
+    {"id": 19, "name": "Eastern Afromontane", "sample": "Central Kenyan highlands", "bbox": [-1.35, 36.2, 0.25, 37.8]},
+    {"id": 20, "name": "Irano-Anatolian", "sample": "Alborz Mountains north of Tehran, Iran", "bbox": [35.86, 51.3, 36.1, 51.85]},
+    {"id": 21, "name": "Congo Basin", "sample": "Kisangani and surroundings, DR Congo", "bbox": [0.4, 25.05, 0.53, 25.2]},
+    {"id": 22, "name": "Horn of Africa", "sample": "Hargeisa region", "bbox": [9, 43.2, 10.2, 44.9]},
+    {"id": 23, "name": "Zambezian-Okavango Wetlands", "sample": "Central Okavango Delta, Botswana", "bbox": [-19.55, 22.75, -19.38, 22.9]},
+    {"id": 24, "name": "Succulent Karoo", "sample": "Namaqualand near Springbok, South Africa", "bbox": [-29.85, 17.75, -29.55, 17.95]},
+    {"id": 25, "name": "Coastal Forests of Eastern Africa", "sample": "Kilifi hinterland, Kenya", "bbox": [-3.75, 39.65, -3.5, 39.75]},
+    {"id": 26, "name": "Cape Floristic Region", "sample": "Overberg, South Africa", "bbox": [-34.5, 19.4, -34, 20]},
+    {"id": 27, "name": "Maputaland Pondoland Albany", "sample": "Durban hinterland, South Africa", "bbox": [-29.85, 30.7, -29.55, 30.95]},
+    {"id": 28, "name": "Madagascar and the Indian Ocean Islands", "sample": "Andasibe and central eastern Madagascar", "bbox": [-19.65, 47.95, -18.1, 49.1]},
+    {"id": 29, "name": "Mountains of Central Asia", "sample": "Tian Shan south of Almaty, Kazakhstan", "bbox": [42.8, 76.4, 43.15, 77.75]},
+    {"id": 30, "name": "Himalaya", "sample": "Kathmandu Valley and foothills, Nepal", "bbox": [27.35, 84.9, 28.15, 85.95]},
+    {"id": 31, "name": "Hengduan Mountains", "sample": "Lijiang and surroundings, China", "bbox": [26.7, 99.9, 27.3, 100.35]},
+    {"id": 32, "name": "Sichuan Basin", "sample": "Chengdu Plain, China", "bbox": [30.3, 103.95, 30.95, 104.7]},
+    {"id": 33, "name": "Qinling-Daba Mountains", "sample": "Qinling south of Xi’an, China", "bbox": [33.6, 108.65, 33.85, 109.05]},
+    {"id": 34, "name": "Yunnan-Guizhou Plateau", "sample": "Guiyang and surroundings, China", "bbox": [26.25, 106.15, 26.95, 107.25]},
+    {"id": 35, "name": "Japan", "sample": "Kyoto and Lake Biwa, Japan", "bbox": [34.65, 135.3, 35.55, 136.35]},
+    {"id": 36, "name": "Indian Shield and Sri Lanka", "sample": "Central highlands of Sri Lanka", "bbox": [6.65, 80.25, 7.65, 81.25]},
+    {"id": 37, "name": "Ganges-Brahmaputra River Floodplains", "sample": "Brahmaputra Valley near Guwahati, India", "bbox": [26.15, 91.3, 26.5, 92.1]},
+    {"id": 38, "name": "Indo-Burma", "sample": "Chiang Mai and surroundings, Thailand", "bbox": [18.1, 98.05, 19.55, 99.65]},
+    {"id": 39, "name": "Nanling Mountains", "sample": "Nanling near Shaoguan, China", "bbox": [24.4, 112.45, 25.65, 114.25]},
+    {"id": 40, "name": "Philippines", "sample": "Southern Luzon near Laguna, Philippines", "bbox": [13.9, 120.85, 14.7, 121.85]},
+    {"id": 41, "name": "Penghu-Taiwan-Ryukyu Islands", "sample": "Northern Taiwan", "bbox": [24.5, 120.95, 25.35, 122]},
+    {"id": 42, "name": "Polynesia Micronesia", "sample": "Central Oʻahu, Hawaiʻi", "bbox": [21.4, -158.05, 21.56, -157.95]},
+    {"id": 43, "name": "Sundaland", "sample": "Sabah near Mount Kinabalu, Malaysia", "bbox": [5.45, 116, 6.65, 117.25]},
+    {"id": 44, "name": "Wallacea", "sample": "North Sulawesi near Manado, Indonesia", "bbox": [0.7, 124, 1.85, 125.3]},
+    {"id": 45, "name": "Melanesian Islands", "sample": "Eastern Highlands, Papua New Guinea", "bbox": [-6.95, 144.85, -5.65, 146.4]},
+    {"id": 46, "name": "Southwest Australia", "sample": "Perth and Darling Range, Australia", "bbox": [-32.4, 115.8, -31.6, 116.5]},
+    {"id": 47, "name": "Forests of East Australia", "sample": "Brisbane and hinterland, Australia", "bbox": [-27.7, 152.8, -27.35, 153.07]},
+    {"id": 48, "name": "New Caledonia", "sample": "Southern Grande Terre, New Caledonia", "bbox": [-22.4, 165.5, -21.5, 167]},
+    {"id": 49, "name": "New Zealand", "sample": "Auckland and Waitākere Ranges, New Zealand", "bbox": [-37.35, 174.35, -36.4, 175.3]}
+  ];
+
+  function dailyHotspot(until) {
+    // Same 17-step rotation as the Python radar. Map numbers carry no rank.
+    const n = HOTSPOT_SAMPLES.length;
+    const day = Date.parse(until + 'T00:00:00Z') / DAY;
+    if (!Number.isInteger(day)) throw new Error('Expected a YYYY-MM-DD end date');
+    return HOTSPOT_SAMPLES[((day * 17) % n + n) % n];
+  }
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
     'August', 'September', 'October', 'November', 'December'];
   const RG = { quality_grade: 'research', captive: 'false', verifiable: 'true' };
@@ -51,6 +112,7 @@
     world: {
       label: 'Worldwide',
       weight: 1,
+      rotateHotspot: true,
       detectors: ['die_off', 'oddity', 'rare_record'],
     },
     calcurrent: {
@@ -80,8 +142,18 @@
     },
   };
 
+  for (const { id, name, sample, bbox } of HOTSPOT_SAMPLES) {
+    const [swlat, swlng, nelat, nelng] = bbox;
+    PROFILES[`hotspot-${id}`] = {
+      label: sample, box: { swlat, swlng, nelat, nelng }, weight: 1.05,
+      hotspot: { id, name, sample, study_url: HOTSPOT_STUDY },
+      detectors: ['surge', 'off_season_flowering'],
+    };
+  }
+
   const DEFAULTS = {
     profiles: ['pnw', 'oregon', 'world', 'calcurrent'],
+    rotateHotspot: true,
     until: null,          // YYYY-MM-DD, default today (UTC)
     days: 8,              // recent window for most detectors
     dieOffDays: 14,
@@ -123,10 +195,11 @@
   function client(cfg, log) {
     let last = 0;
     let used = 0;
+    let limit = cfg.budget;
     let throttleError = null;
     async function get(path, params = {}) {
       if (throttleError) throw throttleError;
-      if (used >= cfg.budget) throw Object.assign(new Error('request budget spent'), { budget: true });
+      if (used >= limit) throw Object.assign(new Error('request budget spent'), { budget: true });
       const wait = last + cfg.delayMs - Date.now();
       if (wait > 0) await sleep(wait);
       const qs = new URLSearchParams();
@@ -150,7 +223,7 @@
           return await res.json();
         } catch (e) {
           const transient = e.retry || e.name === 'AbortError' || e.name === 'TypeError';
-          if (attempt > 0 || !transient || e.throttled || used >= cfg.budget) throw e;
+          if (attempt > 0 || !transient || e.throttled || used >= limit) throw e;
           log(`retrying ${path} after ${e.message}`);
           await sleep(5000);
         } finally {
@@ -158,7 +231,7 @@
         }
       }
     }
-    return { get, used: () => used };
+    return { get, used: () => used, reserve: (count) => { limit = cfg.budget - count; } };
   }
 
   const areaParams = (p) => (p.place_id ? { place_id: p.place_id } : p.box ? { ...p.box } : {});
@@ -633,6 +706,7 @@
     return {
       key: x.key || `${detector}:${taxon ? taxon.id : 'none'}:${p.id}`,
       detector, profile: p.id, area: p.label,
+      area_weight: p.weight, ...(p.hotspot && { hotspot_sample: p.hotspot }),
       score: round(x.strength * evidence * hook * p.weight, 3),
       title: x.title, taxon, metrics: x.metrics,
       // Keep dates and logins available for aggregate observer-day statistics only.
@@ -721,15 +795,25 @@
     const leads = [];
     const errors = [];
     const ran = [];
-    outer: for (const pid of cfg.profiles) {
+    // Run the optional sample last so it cannot crowd out Oregon or the coastal watch.
+    const planned = [...cfg.profiles];
+    if (cfg.rotateHotspot && planned.includes('world') && profiles.world?.rotateHotspot
+        && !planned.some((pid) => profiles[pid]?.hotspot)) {
+      planned.push(`hotspot-${dailyHotspot(until).id}`);
+    }
+    outer: for (const pid of planned) {
       const p = { id: pid, ...profiles[pid] };
       if (!profiles[pid]) { errors.push(`unknown profile ${pid}`); continue; }
+      if (!cfg.profiles.includes(pid)) {
+        c.reserve(Math.min(leads.length, cfg.enrichSounds) + Math.min(leads.length, cfg.enrichPhotos));
+      }
       const only = cfg.detectors ? p.detectors.filter((d) => cfg.detectors.includes(d)) : p.detectors;
       for (const d of only) {
         log(`${pid}: ${d}`);
         try {
           const found = await DETECTORS[d](ctx, p);
-          ran.push({ profile: pid, detector: d, leads: found.length, requests_after: c.used() });
+          ran.push({ profile: pid, detector: d, leads: found.length, requests_after: c.used(),
+            ...(p.hotspot && { hotspot_sample: p.hotspot }) });
           leads.push(...found);
         } catch (e) {
           errors.push(`${pid}/${d}: ${e.message}`);
@@ -737,6 +821,7 @@
         }
       }
     }
+    c.reserve(0);
     const byKey = new Map();
     for (const l of leads) if (!byKey.has(l.key) || byKey.get(l.key).score < l.score) byKey.set(l.key, l);
     const fresh = [...byKey.values()].filter((l) => !recent.has(l.key));
@@ -747,7 +832,7 @@
     try { await enrichPhotos(ctx, top); } catch (e) { errors.push(`photos: ${e.message}`); }
     return {
       version: VERSION, generated_at: new Date().toISOString(), until,
-      config: { profiles: cfg.profiles, days: cfg.days, dieOffDays: cfg.dieOffDays, oddityDays: cfg.oddityDays, priorYears: cfg.priorYears, creepDays: cfg.creepDays, creepYears: cfg.creepYears, thresholds: th, oddityTerms: cfg.oddityTerms },
+      config: { profiles: planned, days: cfg.days, dieOffDays: cfg.dieOffDays, oddityDays: cfg.oddityDays, priorYears: cfg.priorYears, creepDays: cfg.creepDays, creepYears: cfg.creepYears, thresholds: th, oddityTerms: cfg.oddityTerms },
       requests_used: c.used(), ran, skipped_in_cooldown: skipped, errors, leads: top,
     };
   }
@@ -761,6 +846,8 @@
     r.leads.forEach((l, i) => {
       L.push(`## ${i + 1}. ${l.title}`, '');
       L.push(`Detector: ${l.detector} · Area: ${l.area} · Score: ${l.score}`);
+      const hs = l.hotspot_sample;
+      if (hs) L.push(`Local sample for [${hs.name}, Fig. 4 no. ${hs.id}](${hs.study_url}). Reading weight ×${l.area_weight}. Counts cover this search window only.`);
       if (l.sample) {
         const s = l.sample;
         const fields = [`Example: [observation ${s.id}](${s.url})`];
@@ -803,7 +890,7 @@
   // timers to about once a minute. Otherwise it runs on the page itself.
   const state = { state: 'idle', log: [], result: null, error: null };
   const InatScout = {
-    VERSION, PROFILES, DEFAULTS, run, toMarkdown,
+    VERSION, PROFILES, DEFAULTS, dailyHotspot, run, toMarkdown,
     start(options = {}) {
       Object.assign(state, { state: 'running', log: [], result: null, error: null, started: Date.now(), mode: 'page' });
       const src = globalThis.__inatScoutSource;
@@ -845,12 +932,13 @@
       opt[k] = v;
     }
     if (opt.help) {
-      console.log('Usage: node inat-scout.mjs [--profiles pnw,oregon,world,calcurrent] [--detectors a,b] [--until YYYY-MM-DD] [--days 8] [--budget 450] [--config FILE] [--out DIR] [--ledger FILE] [--exclude id,id]');
+      console.log('Usage: node inat-scout.mjs [--profiles pnw,oregon,world,calcurrent or hotspot-1 through hotspot-49] [--no-hotspot] [--detectors a,b] [--until YYYY-MM-DD] [--days 8] [--budget 450] [--config FILE] [--out DIR] [--ledger FILE] [--exclude id,id]');
       return;
     }
     let options = {};
     if (opt.config) options = JSON.parse(await fs.readFile(opt.config, 'utf8'));
     if (opt.profiles) options.profiles = opt.profiles.split(',');
+    if (opt['no-hotspot']) options.rotateHotspot = false;
     if (opt.detectors) options.detectors = opt.detectors.split(',');
     if (opt.until) options.until = opt.until;
     for (const k of ['days', 'budget', 'dieOffDays', 'oddityDays', 'priorYears', 'creepDays', 'creepYears', 'maxLeads']) if (opt[k]) options[k] = Number(opt[k]);

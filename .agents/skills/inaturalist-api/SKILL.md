@@ -31,6 +31,8 @@ specificity; never insert it merely because it is available.
 
 ## Discover narrowly
 
+For an open-ended field story, start in Oregon and give the [daily hotspot sample](../../../docs/WILDLIFE_INSIGHTS.md#where-to-look) a smaller place on the shortlist. Use the same map number for a follow-up with `scripts/wildlife_scout.py --hotspot-sample N` or the agent's `hotspot_sample` when available. Keep explicit place requests local. Geography guides discovery and leaves the evidence and media checks unchanged.
+
 When iNaturalist Agent is installed, use its MCP tools or `inat-agent` CLI for public evidence. Use `get_observation` for a selected record and `find_media` to search for individual licensed sounds or photos. Keep the query URL, retrieval time, scientific name, identification grade, observation ID and asset ID. Keep the observer and the asset’s own attribution distinct. For a sound audition, `scripts/eprs inaturalist candidates TAXON_ID --song SONG --out notes/auditions` uses the installed plugin automatically and rechecks the selected recording at freeze time. See the [agent setup](https://github.com/Shane-Neeley/inaturalist-agent/blob/main/docs/setup.md).
 
 For a different audition set, pass the producer’s `--seed INT` to `inaturalist candidates`. Use `--page N` (1–50) for an older page when available. Check `auditions.json` for the returned IDs and frozen credits. A seed replays a draw only when the page contents match.

@@ -1,6 +1,6 @@
 # Regional creative discovery
 
-Run a bounded recent-page scout before the daily producer selects its animal seed:
+Start with Oregon (iNaturalist place 10) before the daily producer selects an animal seed. For a sound search, use the second command. Space requests by at least 1.1 seconds.
 
 ```sh
 uv run python scripts/wildlife_scout.py --place-id 10 --days 7 \
@@ -9,7 +9,16 @@ uv run python scripts/wildlife_scout.py --place-id 10 --days 30 --sounds \
   --out .eprs-local/producer/oregon-sounds-DATE.json
 ```
 
-Place 10 is Oregon. Resolve other regions through iNaturalist places first. Space requests by at least 1.1 seconds. Use unique output names. Failed requests do not replace prior reports. No notifications are sent by this command.
+For an optional comparison, run one more search on the same day with matching `--days` and media filters. This example pairs with the first Oregon search.
+
+```sh
+uv run python scripts/wildlife_scout.py --hotspot-sample daily --days 7 \
+  --out .eprs-local/producer/hotspot-DATE.json
+```
+
+Use `daily` to rotate by local date or a number from 1 to 49 to choose a region from [Liu et al., Figure 4](https://doi.org/10.1126/sciadv.aeg8389). These numbers identify regions and carry no priority order. Each sample searches one local box we chose. The report records the box and source under `region`. The box cannot establish that an observation falls within a study boundary or that a species is threatened.
+
+Each run searches a single area and ranks one page using the same criteria. Resolve other place IDs through iNaturalist. Use unique output names. Failed requests preserve prior reports. The command sends no notifications.
 
 `--watch-taxon` and `--seen-taxon` accept repeated taxon IDs; `--limit` controls the shortlist. Use recently selected taxa as seen, not every downloaded candidate: overflow must remain eligible. The ranking considers watchlists, community status flags, a global record-count proxy, identification quality and usable media. It excludes plants/captive observations and omits conservation/rarity bonuses for introduced taxa. It ranks only the latest 100 results, not the entire region; use narrower regional or sound queries when appropriate. Global counts do not establish biological rarity. The report exposes no precise locations.
 

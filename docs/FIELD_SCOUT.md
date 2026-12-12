@@ -57,10 +57,19 @@ script whenever it changes so cached copies refresh.
 |---|---|---|
 | `pnw` | Portland metro box (44.75 to 45.95 N, 123.40 to 121.65 W) | surge, off_season, off_season_flowering, first_for_area |
 | `oregon` | Oregon (place 10), including the coast and high desert | all seven |
-| `world` | Worldwide | die_off, oddity, rare_record |
+| `world` | Worldwide, plus one rotating local search after the regular profiles | die_off, oddity, rare_record worldwide |
+| `hotspot-1` through `hotspot-49` | One local sample from [Liu et al., Figure 4](https://doi.org/10.1126/sciadv.aeg8389) | surge, off_season_flowering |
 | `calcurrent` | Two bands north of Point Conception: 34.5 to 42 N and 42 to 62 N | latitude_creep, with a watch list of 32 warm-water species and six common residents as the effort basket |
 
 Add a profile in `PROFILES` for a trip, a new home base or a region in the news.
+
+The built-in `world` profile adds the [radar's daily sample](WILDLIFE_INSIGHTS.md#where-to-look)
+even when a saved config lists the four original profiles. The sample runs
+last under the same request cap, reserving requests for sound and photo checks.
+Only the selected detectors run. Local-only scans stay local. To fix the area,
+include a numbered profile such as `--profiles pnw,oregon,world,hotspot-26`.
+To skip automatic sampling use `--no-hotspot` or `rotateHotspot: false`.
+Use the same `--until` and radar `--date` to replay a day across time zones.
 
 ## Detectors
 
@@ -90,8 +99,10 @@ observer's written permission first (see the inaturalist-api skill's rights
 notes).
 
 Scores weigh the detector's strength, research grade, a common name, a group
-people tend to care about, and the area (Portland first, then Oregon, then the
-world). Scores sort a reading list. They are not evidence.
+people tend to care about, and the search area. With equal evidence, Portland
+gets ×1.30, Oregon ×1.15, the California Current watch ×1.10, a hotspot
+sample ×1.05 and worldwide ×1.00. Each lead gets one area weight from its
+query. Geography never changes a detection threshold or establishes rarity.
 
 ## Verification ladder
 

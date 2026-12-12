@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from eprs.inaturalist_insights import (
     GLOBAL_SENTINEL_SLUGS,
+    HOTSPOTS,
     REGIONS,
     RegionSpec,
     load_seen_taxa,
@@ -49,7 +50,7 @@ def main() -> int:
         "--global-count",
         type=int,
         default=2,
-        help="Number of rotating global sentinels when using --region daily (default: 2).",
+        help="Global slots for daily scans (default 2, one hotspot sample and one regular sentinel).",
     )
     parser.add_argument(
         "--bbox",
@@ -118,6 +119,9 @@ def main() -> int:
         for slug in GLOBAL_SENTINEL_SLUGS:
             spec = REGIONS[slug]
             print(f"  {slug:22s} {spec.label} — {spec.notes}")
+        print("\nBiodiversity hotspot samples (Liu et al., Figure 4):")
+        for spec in HOTSPOTS.values():
+            print(f"  {spec.slug:22s} {spec.hotspot_name} — {spec.label}")
         return 0
 
     if args.out is None:

@@ -31,6 +31,7 @@ BACKLOG_SCHEMA = "eprs.wildlife-backlog/v1"
 DEFAULT_USER_AGENT = "EPRS-wildlife-insights/1.0 (read-only ecological anomaly research)"
 MIN_REQUEST_INTERVAL_SECONDS = 1.85
 ANIMALIA_TAXON_ID = 1
+HOTSPOT_STUDY = "https://doi.org/10.1126/sciadv.aeg8389"
 
 # English terms from https://api.inaturalist.org/v1/controlled_terms?locale=en
 # Keep attribute/value pairs together so an invalid combination cannot become evidence.
@@ -76,10 +77,18 @@ SleepFn = Callable[[float], None]
 class RegionSpec:
     slug: str
     label: str
-    group: str  # "oregon" or "global"
+    group: str  # oregon, global, hotspot or custom
     notes: str
     place_id: int | None = None
     bbox: tuple[float, float, float, float] | None = None  # swlat, swlng, nelat, nelng
+    hotspot_id: int | None = None
+    hotspot_name: str | None = None
+
+    @property
+    def editorial_weight(self) -> float:
+        if self.group == "oregon":
+            return 1.30 if self.slug == "portland-metro" else 1.15
+        return 1.05 if self.hotspot_id is not None else 1.0
 
     def query_params(self) -> dict[str, str]:
         if self.bbox is not None:
@@ -100,7 +109,13 @@ class RegionSpec:
             "label": self.label,
             "group": self.group,
             "notes": self.notes,
+            "editorial_weight": self.editorial_weight,
         }
+        if self.hotspot_id is not None:
+            payload["hotspot_sample"] = {
+                "id": self.hotspot_id, "name": self.hotspot_name,
+                "sample": self.label, "study_url": HOTSPOT_STUDY,
+            }
         if self.place_id is not None:
             payload["place_id"] = self.place_id
         if self.bbox is not None:
@@ -220,6 +235,27 @@ GLOBAL_SENTINEL_SLUGS = tuple(
     slug for slug, spec in REGIONS.items() if spec.group == "global"
 )
 
+# Figure 4 numbers are identifiers. Each window is a local search of our own.
+HOTSPOTS = {
+    item["id"]: RegionSpec(
+        slug=f"hotspot-{item['id']}", label=item["sample"], group="hotspot",
+        notes=f"Local sample for {item['name']} (Liu et al., Fig. 4, no. {item['id']}).",
+        bbox=tuple(item["bbox"]), hotspot_id=item["id"], hotspot_name=item["name"],
+    )
+    for item in json.loads(Path(__file__).with_name("hotspot-samples.json").read_text(encoding="utf-8"))
+}
+REGIONS.update({region.slug: region for region in HOTSPOTS.values()})
+
+
+def hotspot_region(sample: int | str, target_date: date) -> RegionSpec:
+    """Match the field scout for the same date. Step 17 visits all 49 before repeating."""
+    if sample == "daily":
+        day = (target_date - date(1970, 1, 1)).days
+        sample = 1 + (day * 17) % len(HOTSPOTS)
+    if type(sample) is not int or sample not in HOTSPOTS:
+        raise ValueError("Choose a hotspot sample from 1 to 49 or daily")
+    return HOTSPOTS[sample]
+
 
 def select_daily_regions(
     target_date: date,
@@ -227,19 +263,24 @@ def select_daily_regions(
     include_oregon: tuple[str, ...] = ("portland-metro", "oregon-coast"),
     global_count: int = 2,
 ) -> list[RegionSpec]:
-    """Select Oregon home regions plus a deterministic daily slice of global sentinels."""
+    """Keep Oregon first, sharing the global budget between samples and regular sites."""
     selected: list[RegionSpec] = []
     for slug in include_oregon:
-        if slug not in REGIONS:
+        if slug not in REGIONS or REGIONS[slug].group != "oregon":
             raise ValueError(f"Unknown Oregon region slug: {slug}")
         selected.append(REGIONS[slug])
     if global_count < 0 or global_count > len(GLOBAL_SENTINEL_SLUGS):
         raise ValueError(f"global_count must be between 0 and {len(GLOBAL_SENTINEL_SLUGS)}")
-    if global_count > 0:
-        start = (target_date.toordinal() * global_count) % len(GLOBAL_SENTINEL_SLUGS)
-        for offset in range(global_count):
-            slug = GLOBAL_SENTINEL_SLUGS[(start + offset) % len(GLOBAL_SENTINEL_SLUGS)]
-            selected.append(REGIONS[slug])
+    day = target_date.toordinal()
+    # With only one slot alternate the two rotations, advancing each independently.
+    sample_today = global_count >= 2 or (global_count == 1 and day % 2 == 0)
+    if sample_today:
+        selected.append(hotspot_region("daily", target_date))
+    regular_count = global_count - int(sample_today)
+    start = day // 2 if global_count == 1 else day * regular_count
+    for offset in range(regular_count):
+        slug = GLOBAL_SENTINEL_SLUGS[(start + offset) % len(GLOBAL_SENTINEL_SLUGS)]
+        selected.append(REGIONS[slug])
     return selected
 
 
@@ -892,7 +933,7 @@ def scan_region(
     truncated_windows: list[tuple[dict[str, Any], set[int], str]] = []
     scope_tag = "animals" if animals_only else "all"
     region_key = region.slug
-    if region != REGIONS.get(region.slug):
+    if region.hotspot_id is not None or region != REGIONS.get(region.slug):
         region_key += "_" + "_".join(region_params.values())
     for base_start, base_end in baseline_windows:
         base_key = f"baseline_{region_key}_{scope_tag}_{base_start.isoformat()}_{base_end.isoformat()}"
@@ -1166,6 +1207,11 @@ def scan_region(
 
     findings.sort(key=lambda f: (f["score"], f["observer"]["distinct_observers"], f["current_count"]), reverse=True)
 
+    # Geography orders the reading list only, after the evidence and media checks.
+    for finding in findings:
+        finding["editorial_weight"] = region.editorial_weight
+        finding["editorial_score"] = round(finding["score"] * region.editorial_weight, 3)
+
     return {
         "region": region.to_dict(),
         "window": {
@@ -1240,14 +1286,14 @@ def run_insights_scan(
     if not region_reports and errors:
         raise RuntimeError(errors[0]["error"])
 
-    # Combined cross-region leaderboard (deduplicated per taxon+region)
+    # Keep the raw score for scientific comparisons and backlog admission.
     all_findings = [
         finding
         for rep in region_reports
         for finding in rep["findings"]
     ]
     all_findings.sort(
-        key=lambda f: (f["score"], f["observer"]["distinct_observers"], f["current_count"]),
+        key=lambda f: (f["editorial_score"], f["observer"]["distinct_observers"], f["current_count"]),
         reverse=True,
     )
 
@@ -1285,7 +1331,8 @@ def render_markdown_brief(report: dict[str, Any]) -> str:
         f"# Ecological Insight Radar · {report['target_date']}",
         "",
         f"Retrieved `{report['retrieved_at']}` · {report['requests_total']} API calls · "
-        f"{report['parameters']['days']}-day window vs {report['parameters']['baseline_years']} matched prior-year windows.",
+        f"{report['parameters']['days']}-day window vs {report['parameters']['baseline_years']} matched prior-year "
+        f"{'window' if report['parameters']['baseline_years'] == 1 else 'windows'}.",
         "",
         f"> {report['boundary']}",
         "",
@@ -1314,6 +1361,12 @@ def render_markdown_brief(report: dict[str, Any]) -> str:
             f"{eff['current_total_observations']:,} | {eff['mean_baseline_observations']:,.1f} | "
             f"{effort_label} | {len(reg['findings'])} |"
         )
+    samples = [r["region"]["hotspot_sample"] for r in report.get("regions", []) if r["region"].get("hotspot_sample")]
+    if samples:
+        lines.extend(["", f"Search areas chosen from [Liu et al., Figure 4]({HOTSPOT_STUDY}). "
+                      "Counts apply only to each sample area.", ""])
+        for sample in samples:
+            lines.append(f"- Region {sample['id']} · {sample['name']} · {sample['sample']}")
     lines.extend(["", "## Ranked ecological anomalies", ""])
     for idx, f in enumerate(report.get("top_insights") or [], start=1):
         tags = ", ".join(f"`{t}`" for t in f["anomaly_tags"])
@@ -1326,6 +1379,8 @@ def render_markdown_brief(report: dict[str, Any]) -> str:
         lines.append(
             f"### {idx}. {f['common_name']} (*{f['scientific_name']}*) — {f['region_label']} · Score {f['score']}"
         )
+        if "editorial_score" in f:
+            lines.append(f"Reading priority {f['editorial_score']} (score × {f['editorial_weight']} for geography).")
         lines.append("")
         lines.append(
             f"- **Group:** {f['iconic_taxon_name']} · **Tags:** {tags} · **Production lane:** {audio_badge}"
@@ -1463,11 +1518,17 @@ def update_backlog(backlog_path: Path, report: dict[str, Any], *, min_score: flo
                 current["commercial_audio_count"] = finding["commercial_audio"]["count"]
                 current["commercial_audio_sample"] = (finding["commercial_audio"].get("candidates") or [None])[0]
 
+    # Archived entries retain their original evidence scores and eligibility.
+    for entry in entries_by_key.values():
+        region = REGIONS.get(entry.get("region_slug"))
+        weight = region.editorial_weight if region else 1.0
+        entry["editorial_weight"] = weight
+        entry["editorial_score"] = round(float(entry.get("best_score") or 0.0) * weight, 3)
     ordered = sorted(
         entries_by_key.values(),
         key=lambda e: (
             e.get("status") not in {"produced", "rejected"},
-            float(e.get("best_score") or 0.0),
+            e["editorial_score"],
             len(e.get("sightings_days") or []),
         ),
         reverse=True,

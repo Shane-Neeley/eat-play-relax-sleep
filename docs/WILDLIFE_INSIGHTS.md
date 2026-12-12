@@ -30,18 +30,51 @@ distinct statistical and biological lenses:
    `cc-by` so EPRS knows immediately which anomalies can pair a Science
    Explainer Short with a companion EPRS song.
 
+## Where to look
+
+The daily scan starts with Portland metro and the Oregon coast. One global
+slot visits a local sample from [Liu et al., Figure 4](https://doi.org/10.1126/sciadv.aeg8389)
+and the other cycles through the ten existing sentinel sites. With
+`--global-count 0` only Oregon runs. With one slot the two rotations alternate.
+With two or more slots one goes to the sample and the rest to regular sites.
+The [field scout](FIELD_SCOUT.md) uses the same sample for a given date.
+
+Liu and colleagues used rare vascular plant records and checked coverage of
+terrestrial vertebrates. Their final map includes the 36 previously recognized
+hotspots, with 21 boundaries revised, plus 13 new ones. Each number identifies
+a region. Stepping 17 places through the list each day covers all 49 in 49
+days and spreads consecutive searches across continents.
+
+We chose [one local rectangle](../src/eprs/hotspot-samples.json) per region
+and checked that each fits inside its named area in [Data S5](https://pmc.ncbi.nlm.nih.gov/articles/PMC13860331/).
+Search the same rectangle across comparison years. Report the locality,
+dates and effort. One window cannot represent the entire region. The map
+cannot establish a particular observation's location, threat status, rarity
+or habitat quality. Marine leads still need independent marine evidence.
+
+For the combined list and backlog, `editorial_score` multiplies the original
+`score` by one search-area weight. Portland gets ×1.30, other Oregon scans
+×1.15, the rotating or explicitly named hotspot sample ×1.05 and other
+searches ×1.00. The weights express production preferences. Anomaly tags,
+backlog admission, media checks and the regional evidence score keep their
+existing rules. A strong lead anywhere can still finish first.
+
 ## Usage
 
 ```sh
 # List built-in Oregon and global sentinel regions
 uv run python scripts/wildlife_insights.py --list-regions
 
-# Daily rotating scan (Portland Metro + Oregon Coast + 2 rotating global sentinels)
+# Daily scan with two home regions, one hotspot sample and one regular global site
 uv run python scripts/wildlife_insights.py \
   --region daily --days 7 --baseline-years 3 \
   --backlog .eprs-local/wildlife-insights/backlog.json \
   --out .eprs-local/wildlife-insights/insights-DATE.json \
   --markdown-out .eprs-local/wildlife-insights/insights-DATE.md
+
+# Compare Oregon with the Overberg sample of the Cape Floristic Region
+uv run python scripts/wildlife_insights.py --region oregon-state --region hotspot-26 \
+  --out .eprs-local/wildlife-insights/oregon-overberg-DATE.json
 
 # Focused scan of Oregon High Desert + Monterey Upwelling + Alaska Subarctic
 uv run python scripts/wildlife_insights.py \
@@ -50,6 +83,13 @@ uv run python scripts/wildlife_insights.py \
   --out .eprs-local/wildlife-insights/focused-DATE.json \
   --markdown-out .eprs-local/wildlife-insights/focused-DATE.md
 ```
+
+Use `hotspot_sample` with the same number in iNaturalist Agent when its
+schema supports it. To refresh both the Python package and standalone browser
+script after a catalog change, run
+`python3 scripts/sync_hotspot_samples.py ../inaturalist-agent/src/hotspot-samples.json`,
+bump the scout version and run the scout tests. The study polygons stay
+outside the packages.
 
 ## Boundaries and scientific honesty
 

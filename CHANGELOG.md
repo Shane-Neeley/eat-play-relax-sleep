@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Portland and the Oregon coast still come first. Each day the wildlife radar also looks for story ideas in one of 49 biodiversity hotspots. The field scout checks the same area for jumps in reports and unusual flowering.
+
 - The developer checks exercise title cards on a fresh install, including Macs without FFmpeg text support.
 - Get three contrasting ideas for a Short, full song or album. Save a seed to revisit the same draw. Render vertical or landscape video with Remotion.
 - Compare a sung melody with your own recording before making a local voice clone. Check recent cuts for familiar sounds and pictures without playing them aloud.

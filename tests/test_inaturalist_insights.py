@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import tempfile
@@ -9,12 +9,15 @@ from unittest.mock import Mock
 from urllib.parse import parse_qs, urlparse
 
 from eprs.inaturalist_insights import (
+    GLOBAL_SENTINEL_SLUGS,
+    HOTSPOTS,
     REGIONS,
     analyze_phenology,
     circular_month_distance,
     classify_vagrant,
     extract_commercial_sounds,
     generalize_place,
+    hotspot_region,
     load_seen_taxa,
     matched_baseline_windows,
     render_markdown_brief,
@@ -39,6 +42,38 @@ class InaturalistInsightsTests(unittest.TestCase):
         day_b = select_daily_regions(date(2026, 12, 9), global_count=2)
         self.assertEqual([r.slug for r in day_a[:2]], ["portland-metro", "oregon-coast"])
         self.assertNotEqual([r.slug for r in day_a[2:]], [r.slug for r in day_b[2:]])
+
+    def test_samples_cover_the_map_without_expanding_the_daily_budget(self):
+        start = date(2026, 12, 12)
+        self.assertEqual(hotspot_region("daily", start).hotspot_id, 49)
+        self.assertEqual(set(HOTSPOTS), set(range(1, 50)))
+        self.assertEqual(len({s.bbox for s in HOTSPOTS.values()}), 49)
+        self.assertEqual(len({s.hotspot_name for s in HOTSPOTS.values()}), 49)
+        for count in (0, 1, 2, 3, len(GLOBAL_SENTINEL_SLUGS)):
+            samples, regular = set(), set()
+            for offset in range(98 if count == 1 else 49):
+                today = start + timedelta(days=offset)
+                regions = select_daily_regions(today, global_count=count)
+                self.assertEqual([r.slug for r in regions[:2]], ["portland-metro", "oregon-coast"])
+                self.assertEqual(len(regions), 2 + count)
+                self.assertEqual(len({r.slug for r in regions}), len(regions))
+                if count >= 2:
+                    self.assertEqual(regions[2], hotspot_region("daily", today))
+                for region in regions[2:]:
+                    if region.group == "hotspot":
+                        samples.add(region.hotspot_id)
+                    else:
+                        regular.add(region.slug)
+            self.assertEqual(samples, set(HOTSPOTS) if count else set())
+            self.assertEqual(regular, set(GLOBAL_SENTINEL_SLUGS) if count else set())
+        for value in (True, -1, 0, 50, "49"):
+            with self.assertRaises(ValueError):
+                hotspot_region(value, start)
+        for count in (-1, len(GLOBAL_SENTINEL_SLUGS) + 1):
+            with self.assertRaises(ValueError):
+                select_daily_regions(start, global_count=count)
+        with self.assertRaises(ValueError):
+            select_daily_regions(start, include_oregon=("hotspot-1",))
 
     def test_phenology_detects_out_of_season_and_circular_wrap(self):
         self.assertEqual(circular_month_distance(12, 1), 1)
@@ -293,6 +328,28 @@ class InaturalistInsightsTests(unittest.TestCase):
         self.assertIn("CC audio ready", md)
         self.assertIn("mortality-event", top["event_flags"])
         self.assertIn("Evidence of Presence: Feather (1)", md)
+
+        # Reverse input order. Identical evidence should still favor the home regions.
+        ranked = run_insights_scan(
+            [REGIONS[slug] for slug in ("alaska-subarctic", "hotspot-26", "oregon-coast", "portland-metro")],
+            end_date=date(2026, 12, 8), baseline_years=2, fetch_json=fake_fetch, sleep_fn=lambda _: None,
+        )
+        findings = ranked["top_insights"]
+        self.assertEqual([f["editorial_weight"] for f in findings], [1.3, 1.15, 1.05, 1])
+        self.assertEqual({f["score"] for f in findings}, {top["score"]})
+        self.assertTrue(all(f["anomaly_tags"] == top["anomaly_tags"] for f in findings))
+        self.assertEqual(findings[2]["editorial_score"], round(top["score"] * 1.05, 3))
+        self.assertIn("Cape Floristic Region", render_markdown_brief(ranked))
+        self.assertIn("10.1126/sciadv.aeg8389", render_markdown_brief(ranked))
+        self.assertEqual(ranked["regions"][1]["region"]["hotspot_sample"]["id"], 26)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "ranked.json"
+            self.assertEqual(update_backlog(path, ranked, min_score=top["score"] + 0.01)["entries"], [])
+            backlog = update_backlog(path, ranked)["entries"]
+            self.assertEqual([e["region_slug"] for e in backlog], [f["region_slug"] for f in findings])
+            self.assertEqual({e["best_score"] for e in backlog}, {top["score"]})
+            findings[-1]["score"] *= 2
+            self.assertEqual(update_backlog(path, ranked)["entries"][0]["region_slug"], "alaska-subarctic")
 
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

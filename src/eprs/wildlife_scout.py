@@ -82,12 +82,24 @@ def rank_observations(records: list[dict], *, limit: int = 12,
     return selected
 
 
-def scout(*, place_id: int, days: int = 7, limit: int = 12, sounds: bool = False,
+def scout(*, place_id: int | None = None, hotspot_sample: int | str | None = None,
+          days: int = 7, limit: int = 12, sounds: bool = False,
           watchlist: tuple[int, ...] = (), seen: tuple[int, ...] = ()) -> dict:
-    if place_id <= 0 or not 1 <= days <= 90:
-        raise ValueError('positive place id and 1–90 days required')
-    parameters = {'place_id': place_id, 'taxon_id': 1, 'captive': 'false',
-                  'd1': (date.today() - timedelta(days=days)).isoformat(),
+    if (place_id is None) == (hotspot_sample is None):
+        raise ValueError('provide exactly one of place_id or hotspot_sample')
+    if place_id is not None and place_id <= 0:
+        raise ValueError('positive place id required')
+    if not 1 <= days <= 90:
+        raise ValueError('1–90 days required')
+    today = date.today()
+    region = None
+    if hotspot_sample is not None:
+        from .inaturalist_insights import hotspot_region
+
+        region = hotspot_region(hotspot_sample, today)
+    area = region.query_params() if region else {'place_id': place_id}
+    parameters = {**area, 'taxon_id': 1, 'captive': 'false',
+                  'd1': (today - timedelta(days=days)).isoformat(),
                   'order_by': 'observed_on', 'order': 'desc', 'per_page': 100}
     if sounds:
         parameters.update(sounds='true', sound_license='cc0,cc-by')
@@ -96,6 +108,7 @@ def scout(*, place_id: int, days: int = 7, limit: int = 12, sounds: bool = False
     if not isinstance(payload, dict) or not isinstance(payload.get('results'), list):
         raise ValueError('invalid observation response; previous cache preserved')
     return {'schema': 'eprs.wildlife-scout/v1', 'retrieved_at': utc_now(),
+            **({'region': region.to_dict()} if region else {}),
             'query': parameters, 'total_results': payload.get('total_results'),
             'sample_size': len(payload['results']),
             'boundary': 'Ranked within one recent page, not an exhaustive rarity survey. No precise locations. Audio identity requires review. No video assets supplied by this endpoint.',

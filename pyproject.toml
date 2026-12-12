@@ -35,6 +35,9 @@ eprs = "eprs.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+eprs = ["hotspot-samples.json"]
+
 [tool.setuptools.data-files]
 "share/eprs" = ["config/toolchain.json", "config/producer.json", "SOUL.md", "AGENTS.md"]
 "share/eprs/adapters" = ["config/adapters/*.json"]

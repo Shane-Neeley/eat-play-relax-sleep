@@ -1,6 +1,7 @@
 // Offline tests for scripts/inat-scout.mjs. No network: fetch is stubbed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const taxon = (id, name, extra = {}) => ({
   id, name, rank: 'species', preferred_common_name: `${name} common`,
@@ -34,6 +35,62 @@ globalThis.fetch = async (url) => {
 
 await import('../scripts/inat-scout.mjs');
 const { InatScout } = globalThis;
+
+test('standalone scout covers the same 49 windows as the radar, independently of time zone', () => {
+  const samples = JSON.parse(readFileSync(new URL('../src/eprs/hotspot-samples.json', import.meta.url), 'utf8'));
+  const start = Date.UTC(2026, 11, 12);
+  const seen = new Set();
+  for (let i = 0; i < 49; i++) {
+    const day = new Date(start + i * 86400000).toISOString().slice(0, 10);
+    const sample = InatScout.dailyHotspot(day);
+    assert.deepEqual(sample, samples[(48 + 17 * i) % 49]);
+    const p = InatScout.PROFILES[`hotspot-${sample.id}`];
+    assert.deepEqual(Object.values(p.box), sample.bbox);
+    assert.equal(p.label, sample.sample);
+    assert.equal(p.hotspot.name, sample.name);
+    assert.equal(p.weight, 1.05);
+    seen.add(sample.id);
+  }
+  assert.equal(seen.size, 49);
+});
+
+test('world includes one rotating sample after existing profiles, honors overrides and scope', async () => {
+  const options = { delayMs: 0, until: '2026-12-12', detectors: ['off_season_flowering'],
+    profiles: ['pnw', 'oregon', 'world', 'calcurrent'], enrichSounds: 0, enrichPhotos: 0 };
+  const r = await InatScout.run(options);
+  assert.deepEqual(r.config.profiles, [...options.profiles, 'hotspot-49']);
+  assert.deepEqual(r.ran.map(x => x.profile), ['pnw', 'oregon', 'hotspot-49']);
+  assert.equal(r.ran.at(-1).hotspot_sample.id, 49);
+  const leads = r.leads.filter(l => l.taxon.id === 11);
+  assert.deepEqual(leads.map(l => l.area_weight), [1.3, 1.15, 1.05]);
+  for (const lead of leads) assert.ok(Math.abs(lead.score - 0.95 * lead.area_weight) <= 0.00051);
+  assert.equal(leads[2].hotspot_sample.name, 'New Zealand');
+  assert.match(InatScout.toMarkdown(r), /New Zealand, Fig. 4 no. 49.*sciadv.aeg8389/);
+  assert.match(leads[2].links.query, /swlat=-37.35/);
+  assert.equal((await InatScout.run({ ...options, profiles: ['oregon'] })).ran.length, 1);
+  assert.equal((await InatScout.run({ ...options, rotateHotspot: false })).ran.length, 2);
+  const custom = { ...InatScout.PROFILES.world, rotateHotspot: false };
+  assert.equal((await InatScout.run({ ...options, profileOverrides: { world: custom } })).ran.length, 2);
+  const fixed = await InatScout.run({ ...options, profiles: ['world', 'hotspot-26'] });
+  assert.deepEqual(fixed.ran.map(x => x.profile), ['hotspot-26']);
+  assert.ok(fixed.leads.every(l => l.key.endsWith(':hotspot-26')));
+  const seen = fixed.leads.map(l => ({ date: options.until, key: l.key }));
+  assert.equal((await InatScout.run({ ...options, profiles: ['hotspot-26'], seen })).leads.length, 0);
+  const world = await InatScout.run({ profiles: ['world'], until: options.until, budget: 5,
+    detectors: ['surge'], priorYears: 1, delayMs: 0 });
+  assert.equal(world.ran[0].hotspot_sample.id, 49);
+  assert.equal(world.ran[0].leads, 0);
+});
+
+test('the automatic sample leaves budget for local media checks', async () => {
+  const r = await InatScout.run({ delayMs: 0, until: '2026-12-12', profiles: ['oregon', 'world'],
+    detectors: ['oddity', 'surge'], oddityTerms: ['leucistic'], enrichSounds: 1, enrichPhotos: 1,
+    priorYears: 1, budget: 9 });
+  assert.ok(r.errors.some(e => e.includes('hotspot-49/surge: request budget spent')));
+  assert.equal(r.requests_used, 9);
+  assert.equal(r.leads[0].profile, 'oregon');
+  assert.ok(r.leads[0].sound_seeds && r.leads[0].photo_seeds);
+});
 
 test('runs every detector without network and ranks leads', async () => {
   calls = [];
