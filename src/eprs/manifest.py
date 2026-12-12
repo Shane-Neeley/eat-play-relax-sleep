@@ -641,13 +641,17 @@ def _artifact_index(song: Path) -> tuple[list[dict], list[dict], Counter]:
             assets.append(asset)
             continue
         if suffix == ".json":
-            value = _load_json(path)
-            if value is None:
+            # A score or cue sheet can be a JSON array. Only ledger entries
+            # require object roots, as enforced separately by _load_records.
+            try:
+                value = json.loads(path.read_text(encoding="utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, OSError):
                 artifacts.append({**asset, "valid_json": False, "sha256": sha256(path)})
                 continue
-            schema = (
-                value.get("schema") if isinstance(value.get("schema"), str) else None
-            )
+            metadata = value if isinstance(value, dict) else {}
+            schema = metadata.get("schema")
+            if not isinstance(schema, str):
+                schema = None
             if schema:
                 schemas[schema] += 1
             artifacts.append(
@@ -655,12 +659,12 @@ def _artifact_index(song: Path) -> tuple[list[dict], list[dict], Counter]:
                     **asset,
                     "sha256": sha256(path),
                     "schema": schema,
-                    "id": value.get("id")
-                    or value.get("study_id")
-                    or value.get("release_id"),
-                    "created_at": value.get("created_at")
-                    or value.get("recorded_at")
-                    or value.get("rendered_at"),
+                    "id": metadata.get("id")
+                    or metadata.get("study_id")
+                    or metadata.get("release_id"),
+                    "created_at": metadata.get("created_at")
+                    or metadata.get("recorded_at")
+                    or metadata.get("rendered_at"),
                     "context": _extract_context(value),
                     "software_evidence": _extract_software(value),
                 }

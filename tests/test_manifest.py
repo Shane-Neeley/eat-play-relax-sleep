@@ -209,6 +209,32 @@ class SongMethodManifestTests(unittest.TestCase):
             self.assertIn("notes/output.json", {item["path"] for item in artifacts})
             self.assertTrue(verify_song_method_manifest(song)["valid"])
 
+    def test_score_arrays_are_artifacts_but_never_ledger_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(folder, "Array Score")
+            score = song / "code" / "score.json"
+            score.write_text('[{"note_pitch":"48 52 0","engine":"singer"}]')
+            path = build_song_method_manifest(song, parser())
+            self.assertTrue(verify_song_method_manifest(song)["valid"])
+            record = next(
+                item for item in json.loads(path.read_text())["artifacts"]
+                if item["path"] == "code/score.json"
+            )
+            self.assertIsNone(record["schema"])
+            self.assertEqual(record["software_evidence"][0]["field"], "[0].engine")
+
+            # Changing a valid array must still invalidate the original hash.
+            score.write_text("[]")
+            self.assertFalse(verify_song_method_manifest(song)["valid"])
+            event = song / "notes" / "manifest" / "events" / "invalid.json"
+            event.parent.mkdir(exist_ok=True, parents=True)
+            event.write_text("[]")
+            score.write_text("[")
+            build_song_method_manifest(song, parser())
+            reasons = {r["reason"] for r in verify_song_method_manifest(song)["invalid"]}
+            self.assertIn("structured artifact is not valid JSON", reasons)
+            self.assertIn("invalid JSON object", reasons)
+
     def test_command_catalog_has_one_record_per_leaf(self):
         catalog = command_catalog(parser())
         ids = [item["id"] for item in catalog]
