@@ -30,12 +30,15 @@ def main():
         "runtime",
         "model",
         "config",
-        "reference",
-        "reference-score",
         "score",
         "output",
     ):
         parser.add_argument("--" + name, type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--reference", type=Path)
+    source.add_argument("--voice-id", help="Verified local prompt alias from the singer roster")
+    parser.add_argument("--reference-score", type=Path)
+    parser.add_argument("--roster", type=Path, default=Path(".eprs-local/voice-cast.json"))
     parser.add_argument("--consent", action="store_true", required=True)
     parser.add_argument("--device", default="mps")
     parser.add_argument("--steps", type=int, default=32)
@@ -44,6 +47,18 @@ def main():
     parser.add_argument("--pitch-shift", type=int, default=0, help="Explicit semitone shift passed to SoulX (default: 0).")
     parser.add_argument("--phrase-cache", type=Path, help="Private local cache; verified WAVs only")
     args = parser.parse_args()
+    if args.voice_id is not None:
+        if args.reference_score is not None:
+            parser.error("--voice-id already supplies the reference score")
+        from eprs.voice_cast import load_reference
+        try:
+            ref = load_reference(args.roster, args.voice_id)
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.reference = ref.folder / "prompt.wav"
+        args.reference_score = ref.folder / "prompt.json"
+    elif args.reference_score is None:
+        parser.error("--reference requires --reference-score")
     inputs = {name: getattr(args, name) for name in ("model", "config", "reference", "reference_score", "score")}
     before = {name: _stamp(path) for name, path in inputs.items()}
     score_hash = runtime_digest(args.score)

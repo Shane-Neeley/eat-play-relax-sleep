@@ -22,6 +22,13 @@ For an example of writing a lyric around a change the listener can hear, listen 
   --song songs/a-new-song --concept songs/a-new-song/code/concept.json
 ```
 
+For an authorized singer with a [local roster](VOICE_REFERENCE.md#cast-one-singer),
+add `--voice-role lead` or `--voice-role reply` to a brief. Pin the requested
+reference, register, treatment or tone. Compare the same phrase in two
+arrangements, record the selected option under `vocals.cast` in the concept,
+and keep secondary parts and any final substitutions in the vocal review.
+The brief only reads enrolled prompts when a voice option is supplied.
+
 When the next small musical move is better decided from the immediately
 preceding state than authored in advance, ask the brief for the mid-roll lane:
 

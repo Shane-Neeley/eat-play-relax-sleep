@@ -29,14 +29,14 @@ _PROMPT_ROUTE_RULES = (
     {
         "id": "voice",
         "label": "Voice and speech",
-        "keywords": ("voice", "vocal", "singer", "singing", "spoken", "speech", "choir", "narrat", "voice clone", "voice cloning", "reference voice", "raon", "open tts", "opentts"),
+        "keywords": ("voice", "vocal", "singer", "singing", "spoken", "speech", "choir", "narrat", "voice clone", "voice cloning", "autotune", "soulx", "reference voice", "raon", "open tts", "opentts"),
         "first_action": "voice review: decide whether the cue is a human performance, an authored synthetic instrument, or a consented reference-conditioned speech cue before processing",
         "prompt_suggestions": (
             "What should remain recognizably human, and is this cue a performance, an authored instrument, or a reference?",
             "What consent, identity, and source boundaries must be settled before a voice tool is considered?",
             "If the goal is singing, where is the authored melody or recorded vocal, since speech-first TTS and autotune cannot invent it?",
         ),
-        "optional_tools": ("Qwen3-TTS or another declared Hugging Face voice adapter", "Raon-OpenTTS speech-cue adapter", "eprs autotune", "docs/VOCALS.md", "docs/VOICE_POLICY.md"),
+        "optional_tools": ("eprs produce brief --voice-role lead", "scripts/render_soulx.py --voice-id", "eprs vocal-tone", "Qwen3-TTS or another declared Hugging Face voice adapter", "Raon-OpenTTS speech-cue adapter", "eprs autotune", "docs/VOCALS.md", "docs/VOICE_POLICY.md"),
         "boundary": "Keep raw voices immutable; never use macOS say or a bundled Mac system voice; use a verified Hugging Face model or Shane's explicitly authorized clone. Never clone or imitate a person without explicit consent. Raon-OpenTTS is speech-first and autotune does not invent a sung melody.",
     },
     {

@@ -49,6 +49,13 @@ DAW sessions, or other sources when they fit the idea.
 Before committing to an arrangement, compare actual renders with the
 [local comparison tools](../../../docs/RENDER_COMPARISON.md). For singing,
 [check the reference against the melody](../../../docs/VOICE_REFERENCE.md).
+If the singer authorized multiple references and has a private roster, add
+`--voice-role` for each part. Honor requested `--voice-reference`,
+`--voice-register`, `--voice-treatment` and `--voice-tone` pins. Explore other
+choices with a recorded seed. Use `--voice-score` to check the intended part,
+audition a familiar and a different reference over the same line, and save
+the choice in `concept.vocals.cast`. For scratchy vowels compare the dry cue,
+`eprs vocal-tone --tone smooth` and another take at matched loudness.
 Keep all automatic review off the speakers. Never change system volume.
 
 For a new production run `scripts/eprs produce status --summary`, then

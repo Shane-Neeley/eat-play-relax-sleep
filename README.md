@@ -26,6 +26,11 @@ for a consented local singing model and keep raw and tuned takes separate.
 The [one-minute recording guide](docs/VOICE_REFERENCE.md) includes a silent
 pitch check. Your voice, transcript and model files stay outside Git.
 
+[Cast one singer in several roles](docs/VOICE_REFERENCE.md#cast-one-singer).
+Try a familiar lead with hard pitch steps, a smooth answer in a higher
+register or a dry double. Ask the agent to keep any of those choices fixed
+while it varies the others. Reuse the seed, score and roster to compare takes.
+
 ## Ask an agent for a different take
 
 ```sh

@@ -57,6 +57,23 @@ Before every new singing pass:
 
 The watchlist is intentionally a documented review gate, not an automatic downloader or publisher. No model update, upload, master, or YouTube publication is performed automatically.
 
+## Open alternatives to audition
+
+Keep SoulX for a new melody in a consented voice. Choose a comparison by the
+musical job. These are upstream capabilities, untested in EPRS. Approximate
+GitHub stars on December 12, 2026 indicate interest only.
+
+| Candidate | What to try | Mac support and caveats |
+| --- | --- | --- |
+| [Seed-VC](https://github.com/Plachtaa/seed-vc) · [weights](https://huggingface.co/Plachta/Seed-VC) · 3,900 stars | Convert a dry sung guide with the 44.1 kHz F0-conditioned v1 model. Compare phrasing against SoulX-SVC. The newer v2 targets voice and accent conversion. | Apple Silicon instructions exist, but upstream is archived. Code and model card specify GPL-3.0. Review redistribution terms before bundling. |
+| [Scylla’s Band](https://github.com/lowkeytea/scyllasband) · [weights](https://huggingface.co/spybyscript/scyllasband) · 67 stars | Audition a scored English harmony or comic reply. V4 sings in 14 built-in voices and has no custom cloning input. | Early adoption. macOS Core ML bundles require a matching v4 runtime. Code and weights specify Apache-2.0. |
+| [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/README.en.md) · [weights](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main) · 39,600 stars | Train a recurring voice for guide-track conversion. Upstream suggests at least ten minutes of clean speech. | Current instructions target x64. Verify Apple Silicon support before training. Code and model repository specify MIT. Avoid flagged archives and check individual assets separately. |
+
+Use `scripts/check_voice_models.py` for an opt-in metadata comparison. Watch
+for maintained Apple Silicon builds, changes to weight licenses and new
+singing controls. Before commercial use, check every dependency, checkpoint
+and voice permission. Compare the same short phrase dry and tuned in the mix.
+
 ## Efficient phrase revisions
 
 `scripts/render_soulx.py --phrase-cache <private-local-directory>` caches verified

@@ -42,6 +42,9 @@ def recommended_vocal_range(reference_midi_median: float) -> dict[str, int]:
     }
 
 
+OCTAVE_WARNING = "Isolated octave jump in reference. Cross-check the syllable with another pitch estimator."
+
+
 def validate_reference_prompt_score(reference_score: list[dict[str, Any]]) -> list[str]:
     """Check a single-phrase SoulX reference score for common conditioning traps."""
     validate_score(reference_score)
@@ -56,6 +59,8 @@ def validate_reference_prompt_score(reference_score: list[dict[str, Any]]) -> li
     pitches = [int(x) for x in seg["note_pitch"].split()]
     words = seg["text"].split()
     sung_pitches = [p for w, p in zip(words, pitches) if w != "<SP>" and p > 0]
+    if not sung_pitches:
+        raise ValueError("Reference prompt must contain at least one voiced note")
     total_sec = sum(durations)
 
     if len(sung_pitches) >= 4 and len(set(sung_pitches)) == 1:
@@ -63,6 +68,9 @@ def validate_reference_prompt_score(reference_score: list[dict[str, Any]]) -> li
             "Constant reference note_pitch detected (every word has the same MIDI note); "
             "measure actual per-word median F0 from the audio instead of hardcoding a flat note."
         )
+    if any(abs(left - mid) >= 12 and abs(right - mid) >= 12 and abs(left - right) <= 5
+           for left, mid, right in zip(sung_pitches, sung_pitches[1:], sung_pitches[2:])):
+        warnings.append(OCTAVE_WARNING)
     if total_sec < 2.5:
         warnings.append(f"Reference prompt is very short ({total_sec:.2f}s); 3.5-6.5s gives steadier timbre conditioning.")
     elif total_sec > 8.5:

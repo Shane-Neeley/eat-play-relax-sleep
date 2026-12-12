@@ -86,3 +86,89 @@ the raw lead and tuned lead in context. Listen for the words, vowel motion,
 final consonants and the joke's timing. Keep the original sung take as a
 candidate too. A transcript check can flag a word worth revisiting. It cannot
 decide which performance belongs on the record.
+
+## Cast one singer
+
+Keep separate aligned prompts for the **same consenting performer**. The
+recording guide above covers preparation. Check pitch labels against held
+notes, especially isolated octave jumps. Exclude private conversation, other
+speakers, personal details and unrelated audio before preparation. Listen to
+each candidate in the actual language, key and range. Disable any that fail.
+
+Create a private `.eprs-local/voice-cast.json` after obtaining authorization.
+The example median ranges overlap on purpose. Replace them with tested MIDI
+ranges and the example folders with your own. Enable only reviewed entries
+and set the consent flag only with permission. Keep the whole directory out
+of Git. Use neutral aliases because they can appear in local briefs.
+
+```json
+{
+  "schema": "eprs.voice-cast/v1",
+  "single_performer_consent": false,
+  "registers": {"low": [43, 52], "mid": [50, 56], "high": [55, 62]},
+  "references": {
+    "classic": {"folder": "private-voice/prompt-a", "enabled": false,
+      "registers": ["low", "mid"], "preferred": ["lead", "character"], "tone": "raw"},
+    "bright": {"folder": "private-voice/prompt-b", "enabled": false,
+      "registers": ["mid", "high"], "preferred": ["reply", "double"], "tone": "smooth"}
+  }
+}
+```
+
+Each folder needs the prepared `prompt.wav`, `prompt.json` and
+`prompt-manifest.json`. EPRS checks the enrollment, prompt consent, file
+hashes and score structure. The agent still needs to check who sang and what
+use they allowed. The roster cannot confer consent or publication authority.
+
+```sh
+./scripts/eprs produce brief --key refrain --voice-role reply --seed 42
+./scripts/eprs produce brief --key gate --format short --seed 0 \
+  --voice-role character --voice-reference classic --voice-register mid \
+  --voice-treatment hard-step --voice-tone radio --voice-score hook.json
+```
+
+Omit the seed to explore. Each voice flag pins that choice. An omitted role
+defaults to lead. Roles are lead, reply, double, character and duet. Compare
+up to three suggestions under `exploration.voice.options`. Role preferences
+and the last twelve completed concepts weight choices, with different
+references presented first. A seed reproduces a brief with the same inputs,
+roster, history and code. Save the selected option under `concept.vocals.cast`.
+Keep the score, reference fingerprints and actual render settings privately.
+
+Register filters the median of the scored notes, including slurs and
+excluding rests. Check the extreme notes separately. Nothing transposes the
+score. An unavailable pinned reference or incompatible register stops the
+brief. Automatic casting skips unavailable entries and prompts with an isolated
+octave jump. An explicit pin retains that pitch warning for review. A brief without
+voice flags leaves local prompts alone.
+
+In the [SoulX renderer](SOULX_SINGER.md), `--voice-id classic --consent`
+replaces the reference pair. Pass the runtime, model, config, score and a
+fresh output directory as usual. Audition the result before treating it.
+Use the voice-processing environment with NumPy, SciPy and SoundFile.
+
+```sh
+PYTHONPATH=src .eprs-local/voice-processing/bin/python -m eprs.cli autotune \
+  lead.wav --score hook.json --key C --scale major --preset hard-step \
+  --intent 'The pilot sings the destination board' --out step.wav
+PYTHONPATH=src .eprs-local/voice-processing/bin/python -m eprs.cli vocal-tone \
+  step.wav --tone smooth --out smooth.wav
+```
+
+Use the **performed** score timing and key. Correct it first if you shifted
+the render. Choose dry, transparent, tight, hard-step or gloopy independently
+of raw, smooth or radio tone. Smooth attenuates excess 1.55–4.85 kHz energy
+relative to the vowel body, with a shared stereo gain envelope. Radio narrows
+bandwidth deliberately. Allow headroom on a working copy of floating-point
+renders. The command writes a new 24-bit WAV and hash receipt and refuses
+clipping. A lower measured ratio alone cannot establish quality. Compare
+word endings, breath, sustained vowels and the punchline at matched loudness
+in the mix. Re-sing unclear syllables before trying more processing.
+
+For a one-off public model check, save a snapshot and compare it on the
+next review. This reads metadata only. A revision can be a model-card edit.
+
+```sh
+python3 scripts/check_voice_models.py > .eprs-local/voices.json
+python3 scripts/check_voice_models.py --compare .eprs-local/voices.json > .eprs-local/next.json
+```

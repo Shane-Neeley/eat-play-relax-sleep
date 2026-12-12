@@ -41,6 +41,11 @@ on-demand production; use deeper modules when they serve the actual song.
   vocal delivery needs authored melody/rhythm, actual singing or pitch shaping,
   preserved raw/processed evidence and an in-context delivery review. Tuning
   alone does not prove the voice sounds good. Rewrite or omit failed vocals.
+- For a consented singer with a private roster, ask `produce brief` for a
+  `--voice-role` per part. Pin requested choices, explore the remaining ones
+  and keep the chosen `vocals.cast` with the concept. Compare same-melody
+  takes at matched loudness. Prefer the best delivery in context regardless
+  of reference age. See `docs/VOICE_REFERENCE.md`.
 - Favorites can illuminate groove, space, energy or another quality. Do not
   overindex on them, copy their style or treat similarity as success.
 - Rotate actual methods when useful. New titles, taxa and colors do not prove

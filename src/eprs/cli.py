@@ -1008,6 +1008,12 @@ def parser() -> argparse.ArgumentParser:
     pedalboard_review.add_argument("--listening-note", required=True)
     pedalboard_review.add_argument("--decision", choices=("keep", "change", "stop"), required=True)
 
+    from .vocal_tone import TONES
+    tone = commands.add_parser("vocal-tone", help="Shape a solo voice without changing pitch or timing")
+    tone.add_argument("source", type=Path)
+    tone.add_argument("--tone", choices=TONES, required=True)
+    tone.add_argument("--out", type=Path, required=True)
+
     autotune = commands.add_parser(
         "autotune",
         help="Render explicit formant-aware pitch correction for a monophonic voice WAV",
@@ -1025,7 +1031,9 @@ def parser() -> argparse.ArgumentParser:
     autotune.add_argument("--minimum-note-ms", type=float)
     autotune.add_argument("--wet", type=float, help="Processed balance from 0 to 1")
     autotune.add_argument("--formant-shift-semitones", type=float)
-    autotune.add_argument("--melody", help="JSON array of start_seconds/end_seconds/midi notes; overrides scale targets")
+    targets = autotune.add_mutually_exclusive_group()
+    targets.add_argument("--score", help="Aligned SoulX score, in the performed key, including rests")
+    targets.add_argument("--melody", help="JSON array of start_seconds/end_seconds/midi notes; overrides scale targets")
     autotune.add_argument("--output-gain-db", type=float)
     autotune.add_argument("--f0-floor-hz", type=float)
     autotune.add_argument("--f0-ceil-hz", type=float)
@@ -2074,7 +2082,20 @@ def _run_main(argv: list[str] | None = None) -> int:
                 args.listening_note,
                 args.decision,
             ))
+        elif args.command == "vocal-tone":
+            from .vocal_tone import render_tone
+            try:
+                print(json.dumps(render_tone(args.source, args.out, args.tone), indent=2))
+            except ImportError as exc:
+                raise RuntimeError("Use the voice-processing environment with NumPy, SciPy and SoundFile") from exc
         elif args.command == "autotune":
+            from .singing_score import melody_events
+            melody = json.loads(Path(args.melody).read_text()) if args.melody else None
+            if args.score:
+                try:
+                    melody = melody_events(json.loads(Path(args.score).read_text()))
+                except (AttributeError, KeyError, OSError, TypeError, ValueError) as exc:
+                    raise ValueError("Provide a valid aligned SoulX score") from exc
             settings = settings_for(
                 args.preset,
                 key=args.key,
@@ -2093,7 +2114,7 @@ def _run_main(argv: list[str] | None = None) -> int:
             )
             destination, sidecar, metadata = render_autotune(
                 args.source, args.out, settings, intent=args.intent,
-                melody=json.loads(Path(args.melody).read_text()) if args.melody else None,
+                melody=melody,
             )
             print(json.dumps({
                 "audio": str(destination),

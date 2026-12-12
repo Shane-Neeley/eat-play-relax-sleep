@@ -23,6 +23,7 @@ import uuid
 from .system import sha256
 from .animal_presence import declaration as animal_declaration, verify as verify_animal_presence
 from .exploration import FORMATS, explore
+from .voice_cast import REGISTERS, ROLES, TONES, TREATMENTS, cast
 from .jev import DECISION_MODES, decision_mode_info
 
 
@@ -186,7 +187,7 @@ def _summary(run: dict) -> dict:
 
 
 def brief(root: str | Path, key: str, decision_mode: str = "auto", *,
-          target: str = "song", seed: int | None = None) -> dict:
+          target: str = "song", seed: int | None = None, voice: dict | None = None) -> dict:
     root = Path(root).resolve()
     if decision_mode != "auto" and decision_mode not in DECISION_MODES:
         raise ValueError(
@@ -196,6 +197,8 @@ def brief(root: str | Path, key: str, decision_mode: str = "auto", *,
     prior = history(root)
     lanes = [_lane_for_mode(lane, decision_mode) for lane in policy["lanes"]]
     candidates, exploration = explore(policy, lanes, prior, target=target, seed=seed)
+    if voice is not None:
+        exploration["voice"] = cast(root, prior, exploration["seed"], **voice)
     # Never send run tokens, repeated SOUL snapshots or entire evidence trees in a brief.
     recent = [{**_summary(run), "concept": {axis: run["concept"].get(axis) for axis in AXES}}
               for run in prior[-7:]]
@@ -215,6 +218,7 @@ def brief(root: str | Path, key: str, decision_mode: str = "auto", *,
                                   "research": "docs/RESEARCH_RECORDS.md",
                                   "animals": "docs/ANIMAL_SOUND_AI_2026.md",
                                   "vocals": "docs/VOCALS.md",
+                                  "voice_cast": "produce brief --voice-role lead (docs/VOICE_REFERENCE.md)",
                                   "review": "docs/PRODUCER.md"},
             "recent_runs": recent, "quality": policy["quality"],
             "instruction": "Keep the requested direction. Record the seed and sketch choices. "
@@ -606,6 +610,12 @@ def add_parser(commands) -> None:
         "--decision-mode", choices=("auto", *DECISION_MODES), default="auto",
         help="Brief ranking or start override: preplanned or mid-roll",
     )
+    parser.add_argument("--voice-role", choices=ROLES, help="Explore local singing references for this part")
+    parser.add_argument("--voice-reference", help="Pin a private roster alias")
+    parser.add_argument("--voice-register", choices=REGISTERS)
+    parser.add_argument("--voice-treatment", choices=TREATMENTS)
+    parser.add_argument("--voice-tone", choices=TONES)
+    parser.add_argument("--voice-score", type=Path, help="Match median pitch without rewriting the melody")
     parser.add_argument("--token")
     parser.add_argument("--stage", choices=[*STAGES, "hold"])
     parser.add_argument("--note")
@@ -614,6 +624,10 @@ def add_parser(commands) -> None:
 
 
 def run(args) -> dict | list:
+    voice = {k.removeprefix("voice_"): v for k, v in vars(args).items()
+             if k.startswith("voice_") and v is not None}
+    if voice and args.action != "brief":
+        raise ValueError("Voice choices apply to produce brief only")
     if args.action != "brief" and (args.seed is not None or args.format is not None):
         raise ValueError("--seed and --format apply to produce brief only")
     if args.summary and args.action != "status":
@@ -626,7 +640,7 @@ def run(args) -> dict | list:
     if not args.key:
         raise ValueError("--key is required")
     if args.action == "brief":
-        return brief(args.root, args.key, args.decision_mode, target=args.format or "song", seed=args.seed)
+        return brief(args.root, args.key, args.decision_mode, target=args.format or "song", seed=args.seed, voice=voice or None)
     if args.action == "start":
         if not all((args.owner, args.song, args.concept)):
             raise ValueError("start requires --owner, --song and --concept")

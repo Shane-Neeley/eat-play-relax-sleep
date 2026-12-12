@@ -83,3 +83,19 @@ def phrase_placements(
         max(start + length for start, length in zip(starts, lengths)),
     )
     return starts, total
+
+
+def melody_events(segments: list[dict]) -> list[dict]:
+    """Use the same authored timing for singing and optional note correction."""
+    validate_score(segments)
+    events = []
+    for phrase in segments:
+        start = float(phrase["time"][0]) / 1000
+        for seconds, pitch in zip(phrase["duration"].split(), phrase["note_pitch"].split(), strict=True):
+            end = round(start + float(seconds), 9)
+            if int(pitch):
+                events.append({"start_seconds": start, "end_seconds": end, "midi": int(pitch)})
+            start = end
+    if not events:
+        raise ValueError("No sung notes in this score")
+    return events

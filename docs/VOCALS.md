@@ -14,9 +14,12 @@ Alex, and every other bundled system voice are prohibited permanently, even as
 an offline fallback. If a voice is needed, use a Hugging Face TTS/singing model
 with verified code, checkpoint, license, and reproducibility, or use Shane's
 explicitly authorized cloned voice kept outside the public repository. A
-melodic or sung clone must pass through EPRS autotune with its key, scale,
-preset, and sidecar preserved; speech cues may remain untreated when no
-musical pitch treatment is intended.
+score-conditioned singer can deliver the melody directly. Compare a dry take
+with appropriate tuning and preserve the key, scale, targets, preset and
+sidecar for each correction. Speech turned into singing needs a composed
+melody, pitch processing and its review evidence. Ordinary spoken cues may
+remain dry. Choose the reference, register, tuning and spectral treatment
+independently using the [voice roster](VOICE_REFERENCE.md#cast-one-singer).
 
 Preserve raw and treated audio, model/clone provenance, hashes, version,
 license, consent boundary, settings, and review. Never imitate a named artist

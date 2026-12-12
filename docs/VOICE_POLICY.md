@@ -10,10 +10,12 @@ When a release needs a voice, use one of these routes instead:
 - a Hugging Face TTS or singing checkpoint whose code, weights, license, and
   local reproducibility have been checked; or
 - Shane's explicitly authorized cloned voice, kept outside the public repo and
-  accompanied by a private consent/provenance record. For a melodic or sung
-  result, run the clone through the EPRS autotune path with the key, scale,
-  preset, and sidecar preserved. Autotune is a musical treatment, not a
-  substitute for consent or a voice source.
+  accompanied by a private consent/provenance record. For score-conditioned
+  singing, compare the performance as sung against the appropriate EPRS
+  autotune treatment. Keep the best delivery for the part, including an
+  intentionally hard-tuned character. Preserve the key, scale, targets,
+  preset and sidecar for each correction. Speech used as singing still
+  requires an authored melody and documented pitch processing.
 
 Every voice-bearing candidate must preserve the raw cue, rendered/tuned cue,
 model or clone provenance, checkpoint/source hash, version, license, consent
