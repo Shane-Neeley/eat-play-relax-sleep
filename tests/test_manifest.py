@@ -184,6 +184,31 @@ class SongMethodManifestTests(unittest.TestCase):
             }
             self.assertEqual(methods["ingest"]["status"], "attempted-nonzero")
 
+    def test_redirected_stdout_is_complete_before_manifest_hashing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            song = new_song(folder, "Redirected")
+            log = song / "notes" / "output.json"
+            output = song / "visuals" / "prompt.json"
+
+            def emit(_argv):
+                # A large JSON write can reach disk before print's final newline.
+                print(json.dumps({"text": "x" * 20000}))
+                return 0
+
+            with (
+                log.open("w", encoding="utf-8") as stream,
+                redirect_stdout(stream),
+                patch("eprs.cli._run_main", side_effect=emit),
+            ):
+                self.assertEqual(
+                    main(["visual-prompt", "sky", "--title", "Sky", "--out", str(output)]),
+                    0,
+                )
+            manifest = json.loads((song / "song-manifest.json").read_text())
+            artifacts = manifest["events"][0]["artifacts"]
+            self.assertIn("notes/output.json", {item["path"] for item in artifacts})
+            self.assertTrue(verify_song_method_manifest(song)["valid"])
+
     def test_command_catalog_has_one_record_per_leaf(self):
         catalog = command_catalog(parser())
         ids = [item["id"] for item in catalog]

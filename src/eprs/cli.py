@@ -2408,6 +2408,10 @@ def main(argv: list[str] | None = None) -> int:
         song_after = resolve_song_from_args(parsed)
         if song_after is not None:
             try:
+                # Redirected JSON may itself be song evidence. Finish even the
+                # buffered trailing newline before hashing the changed files.
+                if sys.stdout is not None:
+                    sys.stdout.flush()
                 record_cli_event(
                     song_after, parsed, argv_list, before,
                     outcome="completed" if result == 0 else "nonzero",
