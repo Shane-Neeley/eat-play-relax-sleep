@@ -39,6 +39,12 @@ field means unreviewed. Resolve it before upload. In Studio, check the AI use
 answer. For the YouTube channel CLI, pass `--contains-synthetic-media` only
 for a positive decision. Recheck the answer when the soundtrack or edit changes.
 
+Keep the returned video ID and disclosure from the YouTube write response.
+[YouTube omits the disclosure on later list reads](https://developers.google.com/youtube/data/reference/rest/v3/videos#status.containsSyntheticMedia).
+Treat an absent value as unknown. Edit titles and descriptions with the snippet
+part alone. For a visibility change, reuse the reviewed disclosure from the
+matching receipt or Studio when writing the status part.
+
 ## Prepare exact uploader inputs
 
 After `eprs release` succeeds:
