@@ -107,6 +107,16 @@ Before the skill uploads anything, give it the exact handoff and require it to:
   ID rather than treating an open dialog or progress bar as success; and
 - return the fields required by `eprs.youtube-publication-receipt/v1`.
 
+Keep comments **On** for every eligible video and Short. After publication,
+check the video in Studio under **Show more → Comments and ratings**.
+[Browser upload defaults](https://support.google.com/youtube/answer/2660027)
+do not cover API uploads. A zero comment count is inconclusive.
+If [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list)
+returns `commentsDisabled` for the video ID, enable comments in Studio using
+the channel's moderation settings, save, and verify again. Report any
+[YouTube restrictions](https://support.google.com/youtube/answer/9482556).
+Preserve visibility and the accurate audience designation.
+
 Keep destination channel titles and IDs, account emails, OAuth project IDs,
 browser-profile names, credential locations, tokens, and other operator-specific
 state out of tracked EPRS files. Put machine-specific integration guidance in
