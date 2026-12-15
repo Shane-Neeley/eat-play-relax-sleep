@@ -83,7 +83,43 @@ consent and playback route before rendering. Keep agent work silent with
 offline renders and file-based listening review. Leave live performance to
 an explicitly requested session.
 
+Each candidate also carries `sketch.music`. Read the melody, phrasing,
+harmony, bass and ensemble ideas together. Each comes from a separate draw
+without replacement across the three sketches. Keep what fits the song.
+An ensemble is a writing suggestion, never proof of an installed instrument.
+Draw once for starting points. Once a hook works, let it repeat.
+
+For a new song, start with the strongest 15–25 seconds. Write two hooks you
+can distinguish on one unaccompanied voice or instrument. Change where
+the line enters, the breath falls and the last note lands. Try a one-word
+answer after a run-on line. Let an actual sound finish a joke. Give the
+bass a figure somebody could sing back and leave a hole to hear it alone.
+Play the groove with the vocal muted, then listen with the bass muted.
+If the difference is only weight, give the bass something to say.
+
+Try one band take using cleared performances or multisampled instruments.
+For example, use an installed GarageBand or Logic instrument for finger bass,
+a strummed guitar with mutes and a kit with ghost notes. Vary velocity,
+articulation and the timing of specific players against a steady pulse.
+Try a dry recording against an offline SuperCollider amp or small room.
+Keep [common-start stems](DAW_INTERCHANGE.md) and document the actual
+renderer. Change players and musical roles next time. Keep electronic and
+other directions open when they serve the brief.
+
 Save the returned `exploration.seed` and chosen sketch with the concept.
+Record the IDs that actually survive in the optional `music_choices` object
+in the concept. If the arrangement changes, supply the final selection in
+`code/concept-final.json` before packaging. For example,
+
+```json
+{"music_choices": {"melody": "late-leap", "phrasing": "barline", "bass": "walk-in"}}
+```
+
+Only completed runs count. For axes without a selection, the producer looks
+for IDs or aliases in `composition` (melody, phrasing, harmony), `groove`
+(phrasing, bass, ensemble) and `sound_world` (bass, ensemble). Each mention reduces the odds of a
+repeat without banning it. Leave the six authored descriptions substantive.
+
 If you use a rhythm starter, include its pattern ID and actual tempo in
 `groove`, for example “boom-bap at 92 BPM with brushed snare.” Record the
 groove you actually performed when you take a different direction.

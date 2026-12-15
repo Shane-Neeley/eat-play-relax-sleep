@@ -14,6 +14,13 @@ from .vgpu import MOTIF_IDS, WORLD_IDS
 
 FORMATS = ("song", "short", "long", "album")
 WINDOW = 12
+MUSIC_FIELDS = {
+    "melody": ("composition",),
+    "phrasing": ("composition", "groove"),
+    "harmony": ("composition",),
+    "bass": ("groove", "sound_world"),
+    "ensemble": ("sound_world", "groove"),
+}
 
 
 def _mentions(items: list[dict], concepts: list[dict], axis: str) -> dict[str, int]:
@@ -70,12 +77,33 @@ def explore(policy: dict, lanes: list[dict], prior: list[dict], *,
     grooves = _rank(rhythms, counts["groove"], rng)
     forms = list(policy.get("forms", {}).get(target, []))
     rng.shuffle(forms)
+    # Independent streams preserve the original engine, groove and picture draw.
+    # Prefer what survived the session over ideas mentioned in planning prose.
+    music = {}
+    for axis, fields in MUSIC_FIELDS.items():
+        options = policy.get("music", {}).get(axis, [])
+        if not options:
+            continue
+        descriptions = []
+        for concept in recent:
+            choices = concept.get("music_choices")
+            chosen = choices.get(axis) if isinstance(choices, dict) else None
+            prose = " ".join(concept.get(field, "") for field in fields)
+            descriptions.append({axis: chosen if isinstance(chosen, str) else prose})
+        counts[axis] = _mentions(options, descriptions, axis)
+        music[axis] = _rank(options, counts[axis], random.Random(f"music:{axis}:{seed}"))
+
     for i, candidate in enumerate(candidates):
         groove = grooves[i]
         # Keep the pocket's tempo neighborhood and favor less recently named tempi.
         bpm = range(groove["tempo"] - 8, groove["tempo"] + 9)
         tempo = rng.choices(bpm, weights=[1 / (1 + tempos[n]) for n in bpm])[0]
         idea = {"groove": {"pattern": groove["name"], "tempo": tempo, "feel": groove["description"]}}
+        if music:
+            idea["music"] = {
+                axis: {"id": options[i]["id"], "idea": options[i]["idea"]}
+                for axis, options in music.items() if i < len(options)
+            }
         if i < len(forms):
             idea["form"] = forms[i]
         if i < len(visuals):

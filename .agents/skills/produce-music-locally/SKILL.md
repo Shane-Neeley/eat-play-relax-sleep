@@ -63,6 +63,12 @@ For a new production run `scripts/eprs produce status --summary`, then
 or `album` for those deliverables. Compare the suggested techniques, pockets
 and picture treatments against recent work. Keep explicit direction fixed,
 preserve the exploration seed and render two contrasting ideas to files.
+For open songs, use `candidate_lanes[].sketch.music` to try different tunes,
+line lengths, bass parts, harmony and players. Keep the joke in the writer's
+voice. Let the words set the rhythm. Give one band take a bass line that can
+carry the hook alone. Compare both hooks with recent songs blind, at matched
+loudness in full range and phone-like mono. If neither sticks, rewrite before
+picture. Record only the adopted IDs in `concept.music_choices`.
 For an open visual prompt use `visual-prompt --explore`. For deliberate
 refinement preserve the approved choices. Use the [producer workflow](../../../docs/PRODUCER.md)
 to claim the run before rendering. Keep speakers silent. Review files directly

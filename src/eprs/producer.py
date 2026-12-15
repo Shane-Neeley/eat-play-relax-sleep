@@ -66,11 +66,13 @@ def _package_concept(song: Path, concept: dict) -> dict:
     except (OSError, ValueError):
         return concept
     animal_audio = final.get("animal_audio")
+    merged = dict(concept)
     if isinstance(animal_audio, dict) and animal_audio.get("required") is True:
-        merged = dict(concept)
         merged["animal_audio"] = animal_audio
-        return merged
-    return concept
+    choices = final.get("music_choices")
+    if isinstance(choices, dict) and all(isinstance(v, str) for v in choices.values()):
+        merged["music_choices"] = choices
+    return merged
 
 
 def _inside(root: Path, value: str) -> Path:
@@ -221,8 +223,10 @@ def brief(root: str | Path, key: str, decision_mode: str = "auto", *,
                                   "voice_cast": "produce brief --voice-role lead (docs/VOICE_REFERENCE.md)",
                                   "review": "docs/PRODUCER.md"},
             "recent_runs": recent, "quality": policy["quality"],
-            "instruction": "Keep the requested direction. Record the seed and sketch choices. "
-                           "Render two contrasting short sketches to files without speaker playback. "
+            "instruction": "Keep the requested direction. Record the seed. Use sketch.music as options. "
+                           "Save only adopted IDs by axis in concept.music_choices. "
+                           "Render two contrasting hooks and bass parts to files without speaker playback. "
+                           "Try a band arrangement. Compare the phrasing and bass against recent audio. "
                            "Choose by musical effect and preserve both. Check recent manifests for missing evidence."}
 
 

@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 from eprs.cli import main, parser
 from eprs.patterns import make_pattern
-from eprs.producer import brief, run
+from eprs.producer import _package_concept, brief, run
 from eprs.system import PROJECT_ROOT
 from eprs.vgpu import MOTIF_IDS, WORLD_IDS
 from eprs.visuals import PALETTES, compile_prompt, render_visual, validate_spec, write_prompt_score
@@ -77,6 +77,59 @@ class ExplorationTests(unittest.TestCase):
         for private in ("owner-only", "private-evidence", "internal-note"):
             self.assertNotIn(private, json.dumps([summary, packet]))
         self.assertEqual(run(command.parse_args(args))[-1]["token"], "owner-only")
+
+    def test_music_is_distinct_replayable_and_independent_of_other_choices(self):
+        def draw(seed):
+            packet = brief(self.root, "a", seed=seed, target="album")
+            return [lane["sketch"] for lane in packet["candidate_lanes"]]
+
+        sketches = draw(77)
+        self.assertEqual(sketches, draw(77))
+        self.assertEqual(set(sketches[0]["music"]), {"melody", "phrasing", "harmony", "ensemble", "bass"})
+        draws = [draw(seed)[0]["music"] for seed in range(24)]
+        for axis in sketches[0]["music"]:
+            self.assertEqual(len({s["music"][axis]["id"] for s in sketches}), 3)
+            self.assertGreater(len({s[axis]["id"] for s in draws}), 3)
+            for s in sketches:
+                self.assertTrue(s["music"][axis]["idea"])
+        policy = self.root / "config/producer.json"
+        legacy = json.loads(policy.read_text())
+        legacy.pop("music")
+        policy.write_text(json.dumps(legacy))
+        for sketch in sketches:
+            sketch.pop("music")
+        self.assertEqual(draw(77), sketches)
+
+    def test_music_counts_adopted_choices_over_alternatives_and_excludes_holds(self):
+        for i in range(3):
+            self.record(i, "sampler", stage="hold" if i == 2 else "complete")
+            path = self.runs / f"{i}.json"
+            row = json.loads(path.read_text())
+            row["concept"].update(groove="Stop-time with walking bass vs octave pops and walking bass",
+                                  composition="A two-register question", sound_world="Clarinet and walking upright with bass slides")
+            if i:
+                row["concept"]["music_choices"] = {"bass": "push-rest", "melody": "high-start"}
+            path.write_text(json.dumps(row))
+        counts = brief(self.root, "a", seed=2)["exploration"]["recent_mentions"]
+        self.assertEqual(counts["bass"]["walk-in"], 1)
+        self.assertEqual(counts["bass"]["octave-reply"], 1)
+        self.assertEqual(counts["bass"]["push-rest"], 1)
+        self.assertEqual(counts["bass"]["slide-home"], 1)
+        self.assertEqual(counts["phrasing"]["stop-time"], 2)
+        self.assertEqual(counts["melody"]["two-registers"], 1)
+        self.assertEqual(counts["melody"]["high-start"], 1)
+        self.assertEqual(counts["ensemble"]["small-combo"], 2)
+
+    def test_final_choices_are_used_without_overwriting_other_concept_fields(self):
+        original = {"music_choices": {"bass": "walk-in"}, "animal_audio": {"required": True}}
+        (self.root / "code").mkdir()
+        final = self.root / "code/concept-final.json"
+        final.write_text(json.dumps({"music_choices": {"bass": "push-rest"},
+                                     "animal_audio": {"required": False}}))
+        packaged = _package_concept(self.root, original)
+        self.assertEqual(packaged["music_choices"], {"bass": "push-rest"})
+        self.assertEqual(original["music_choices"], {"bass": "walk-in"})
+        self.assertTrue(packaged["animal_audio"]["required"])
 
     def test_quiet_capabilities_and_decision_mode(self):
         self.available("python", "ffmpeg", "sonic_pi")

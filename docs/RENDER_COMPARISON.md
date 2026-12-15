@@ -16,6 +16,40 @@ in one version and carry the lead rhythm in the other. For a Short, try a
 photo comparison against a real-time demonstration. For a full film, spend
 the second verse on a second test. Don't stretch a Short to fill the timeline.
 
+## Check the tune before building the film
+
+Keep the song's best section and a recent release at matched loudness.
+Listen blind to the full-range files and a mono copy filtered to roughly
+195 Hz–6.2 kHz. Ask a listener with audio access which line and which bass
+figure they remember. Ask where the rhythm feels stiff. A transcript checks
+words only. If the bass disappears, try space around the kick, a shorter
+release, a clearer pluck or a parallel amp with upper harmonics. If the
+tune disappears, rewrite it and listen again before arranging more bars.
+
+Compare scored phrasing using standard Python. For the audio pass use
+FFmpeg and a local Python environment containing NumPy and PyWORLD.
+Use separate, isolated monophonic lead stems with a common start relative
+to their own masters. Run the same check on isolated bass parts within
+the detector's range (65–650 Hz). Low bass often falls outside it, so
+compare the written bass notes and listen to the masters as well.
+
+```sh
+python3 scripts/compare_melodies.py --scores \
+  songs/first/code/vocal-score.json songs/second/code/vocal-score.json
+.eprs-local/voice-processing/bin/python scripts/compare_melodies.py \
+  songs/first/stems/lead.wav songs/second/stems/lead.wav
+```
+
+The score pass counts initial rises, final falls and internal rests in
+rows with at least two sung notes. A repeated habit can make different
+tunes sound alike. Check whether those rows survived editing. The audio
+pass estimates stable pitch runs of at least 80 ms, merges repeated notes
+and splits at gaps of at least 350 ms. For each pair it gives the longest
+shared sequence of at least four pitches up to transposition, ignoring
+rhythm. Inputs are numbered from zero. Audition the reported times side by
+side. Slides, octave errors and chance matches are common. No figure here
+is a threshold for originality, replay value or permission to release.
+
 ## Compare actual files
 
 Use a few recent releases of similar duration and orientation. Put the new
