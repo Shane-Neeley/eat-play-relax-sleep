@@ -254,10 +254,17 @@ possible perceptual defect in a voice.
 
 ## Schedulers and learning
 
-Keep scheduler prompts short: repository location, run key/owner, this workflow,
-current user authorization, and delivery preferences. Use one daily slot or
-non-overlapping ownership days across producers. Both must claim through this
-command. On-demand requests use a distinct run key and the same lock.
+Keep scheduler prompts short. Include the repository location, run key and
+owner, this workflow, delivery preferences and current publication authority.
+Stagger scheduled productions. Give each release slot a distinct date and
+slot key, workspace and receipts. All producers, including on-demand runs,
+must claim through `produce start` and share the same lock.
+
+On resume, check the slot's existing claim, the shared slate, both release
+receipts and the channel's pending and public uploads. Finish only the
+missing cut. A completed pair in another slot stays separate. At daily
+close, count distinct verified public video IDs and check for repeated
+exports within and across formats. Reconcile uncertain sends before retrying.
 
 Separate production from weekly research and channel analysis. Daily work need
 not discover a new paper, install a new model or modify the codebase. Record
