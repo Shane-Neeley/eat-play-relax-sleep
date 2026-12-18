@@ -1,5 +1,11 @@
 # Multi-lens Ecological Insights Radar
 
+For daily CashForClankers picks, follow the
+[daily audience review](YOUTUBE_ANALYTICS.md#daily-audience-review) before
+ranking leads or producing a cut. Consider a fresh take on a top performer
+and a random wildcard or hunch. Keep audience demand separate from evidence
+of an ecological anomaly. Record the choice and test in the existing handoff.
+
 Use `scripts/wildlife_insights.py` to discover surprising, effort-checked
 ecological anomalies in Oregon and across a rotating network of global climate
 and biodiversity sentinels. It complements `scripts/wildlife_scout.py` (which

@@ -4,6 +4,43 @@ CashForClankers growth decisions should use channel-owner Analytics, not a
 public `viewCount` sum or the Google Cloud API-service metrics page. Public
 starts and qualified attention are different signals.
 
+## Daily audience review
+
+Before ranking stories, scripting, composing or rendering for CashForClankers,
+do this in the existing private brief, plan or scout notes. Research roles
+recommend a change within their remit. Producers apply it to the actual cut.
+
+1. Check [Studio Insights](https://studio.youtube.com/channel/UCB_OXphbchcTTNGHuBRbXqw/analytics/hub_overview)
+   with existing read access. Review the last 48 hours for momentum, the last
+   seven complete days against the preceding seven, and the 28-day leaders.
+   Check Research, search terms or a dated public source for something viewers
+   might care about today. Distinguish audience interest from a spike in
+   wildlife observations. Cite the signal or label a guess. Reuse a current
+   private readout when available, refreshing for new releases. If blocked,
+   use the report below or the latest dated local channel plan. Name missing
+   data and proceed with a hypothesis. Keep private metrics out of public copy.
+2. Revisit the last test for this format. Compare a standout with a weaker
+   peer and the recent median at similar time since public release. Record
+   titles or IDs, dates, sample size and actual views. Separate Shorts from
+   songs and account for exposure and upload bursts. Check engaged views,
+   stayed to watch and percentage viewed for Shorts, impressions, click-through
+   rate, opening retention and watch time for songs where available. Mark
+   immature or unmatched results inconclusive. Never infer a first-day total
+   from lifetime views. Inspect the actual opening and payoff where possible.
+   Which choice might explain the difference? What else could explain it?
+3. Pitch two options. Carry one useful feature of a winner into a fresh story.
+   Also draw a wildcard at random from eligible unused leads, sounds or visual
+   ideas, or follow a hunch about today. Give it a real chance to win even
+   without trend evidence. Vary the bets across producers and slots. Keep
+   scientific verification, rights, quality, claims and holds intact.
+4. Before making anything, write why this pick wins, what stays, what changes
+   and which metric should improve against which baseline. Test one main
+   change per format, such as showing the action before asking the question
+   or singing the title over the first bass phrase. Check it survived the edit.
+   Leave the video ID and test together in existing private notes. On later
+   runs revisit comparable first-day and seven-day results as they mature.
+   Decide whether to keep, revise, drop or wait. Small samples guide experiments.
+
 ## Read-only local report
 
 The bounded helper prints a JSON report and never uploads, edits metadata, or

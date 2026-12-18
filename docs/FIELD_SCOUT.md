@@ -6,6 +6,15 @@ It finds leads and ranks them. It never decides what is true. Every lead goes
 through the verification ladder below before it becomes a claim on screen or in
 a lyric.
 
+## Before choosing a daily story
+
+Follow the [daily audience review](YOUTUBE_ANALYTICS.md#daily-audience-review)
+before selecting the Short or recommending leads. Compare recent views and
+attention for a strong and a weak release. Check current demand, then weigh a
+fresh variation against a random wildcard or today's hunch. Either can win.
+Put the evidence, uncertainty and specific test in the dated BRIEF.md before
+writing the script. Look back at earlier briefs to see how those tests did.
+
 ## How it fits with the other discovery tools
 
 - The matched-window slate (`~/Movies/<date>-Local-Nature/RANKED.md`) compares
