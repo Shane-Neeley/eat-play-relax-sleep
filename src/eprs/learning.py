@@ -33,12 +33,28 @@ def add_parser(commands):
     render.add_argument(
         "--mix", type=Path, help="Cleared soundtrack WAV, otherwise a silent draft"
     )
+    render.add_argument(
+        "--assets",
+        type=Path,
+        help="Cleared local image directory served to .mjs scenes under assets/",
+    )
+    render.add_argument(
+        "--crf",
+        type=int,
+        default=18,
+        help="x264 CRF quality (10-28, default 18 for crisp toon lines at smaller sizes)",
+    )
     render.add_argument("--out", type=Path, required=True)
     peek = actions.add_parser(
         "peek", help="Draw a contact sheet of a Three.js scene without a full render"
     )
     peek.add_argument("plan", type=Path)
     peek.add_argument("--scenes", required=True, type=Path, help="Trusted .mjs")
+    peek.add_argument(
+        "--assets",
+        type=Path,
+        help="Cleared local image directory served to .mjs scenes under assets/",
+    )
     peek.add_argument("--out", type=Path, required=True, help="New .png")
     peek.add_argument("--every", type=float, default=1.5, help="Seconds between frames")
     peek.add_argument("--start", type=float, default=0)
@@ -144,16 +160,25 @@ def clock(plan):
     else:
         raise ValueError('shape must be "fix" or "open"')
     cues = []
+    quick_captions = []
     offset = 0
     pace = []
     for b, n in zip(plan["beats"], report["beat_frames"], strict=True):
         pace.append(round(60 * FPS * len(b["caption"].split()) / n))
+        start = 0
         for phrase, end in _phrases(b, n):
+            # Flag for editorial review only. Preserve deliberate rapid cuts.
+            if end - start < FPS / 2:
+                quick_captions.append(
+                    {"scene": b["scene"], "text": phrase, "frames": end - start}
+                )
+            start = end
             cues.append({"end": offset + end, "text": phrase})
         offset += n
     return {
         **report,
         "words_per_minute": pace,
+        "quick_captions": quick_captions,
         "estimated_timing": [b["scene"] for b in plan["beats"] if "starts" not in b],
         "cues": cues,
     }
@@ -176,12 +201,25 @@ def subtitles(cues):
     return "\n".join(lines)
 
 
-def picture(scene, data, target):
+def _resolve_assets(assets):
+    if assets is None:
+        return None
+    resolved = assets.resolve(strict=True)
+    if not resolved.is_dir():
+        raise ValueError("--assets needs an existing directory of cleared images")
+    return resolved
+
+
+def picture(scene, data, target, assets=None, crf=18):
+    if not isinstance(crf, int) or not 10 <= crf <= 28:
+        raise ValueError("--crf must be an integer between 10 and 28")
     if scene.suffix == ".mjs":
         runner = Path(__file__).resolve().parents[2] / "visuals" / "learning-render.mjs"
         if not runner.exists():
             raise ValueError("Use the EPRS source checkout with visuals for Three.js")
         command = ["node", str(runner), str(data), str(scene)]
+        if assets is not None:
+            command.append(str(assets))
         fmt = ["-f", "image2pipe", "-c:v", "mjpeg"]
     else:
         command = [
@@ -212,7 +250,7 @@ def picture(scene, data, target):
                     "-preset",
                     "fast",
                     "-crf",
-                    "16",
+                    str(crf),
                     "-vf",
                     "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
                     "-color_range",
@@ -247,14 +285,18 @@ def peek(args):
     only = list(range(max(0, round(args.start * FPS)), end, max(1, round(args.every * FPS))))
     if not 0 < len(only) <= 120 or not 60 <= args.width <= 1080:
         raise ValueError("Choose 1 to 120 frames, 60 to 1080 pixels wide")
+    assets = _resolve_assets(getattr(args, "assets", None))
     columns = min(len(only), 10)
     runner = Path(__file__).resolve().parents[2] / "visuals" / "learning-render.mjs"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         data = Path(folder) / "clock.json"
         data.write_text(json.dumps({**plan, **report, "only": only}), encoding="utf-8")
+        command = ["node", str(runner), str(data), str(args.scenes.resolve(strict=True))]
+        if assets is not None:
+            command.append(str(assets))
         frames = subprocess.run(
-            ["node", str(runner), str(data), str(args.scenes.resolve(strict=True))],
+            command,
             stdout=subprocess.PIPE,
             check=True,
         ).stdout
@@ -291,6 +333,10 @@ def run(args):
     scene = args.scenes.resolve(strict=True)
     if scene.suffix not in (".mjs", ".py"):
         raise ValueError("--scenes needs a trusted .mjs or .py file")
+    assets = _resolve_assets(getattr(args, "assets", None))
+    crf = getattr(args, "crf", 18)
+    if not isinstance(crf, int) or not 10 <= crf <= 28:
+        raise ValueError("--crf must be an integer between 10 and 28")
     if args.mix:
         args.mix = args.mix.resolve(strict=True)
         if args.mix.suffix.lower() != ".wav":
@@ -301,7 +347,7 @@ def run(args):
         data = Path(folder) / "clock.json"
         data.write_text(json.dumps({**plan, **report}), encoding="utf-8")
         source = Path(folder) / "picture.mp4"
-        picture(scene, data, source)
+        picture(scene, data, source, assets=assets, crf=crf)
         film = out / "film.mp4"
         result = explainer._assemble_external(
             argparse.Namespace(

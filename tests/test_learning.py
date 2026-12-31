@@ -20,6 +20,16 @@ class LearningTests(unittest.TestCase):
         self.path = ROOT / "chestnut" / "plan.json"
         self.plan = json.loads(self.path.read_text())
 
+    def test_quick_captions_use_local_frames_and_keep_original_cues(self):
+        beat = self.plan["beats"][1]
+        words = beat["caption"].split()
+        beat["phrases"] = [words[0], words[1], " ".join(words[2:])]
+        beat["starts"] = [0, 0.5] + [i / 30 for i in range(29, 29 + len(words) - 2)]
+        report = clock(self.plan)
+        flags = [v for v in report["quick_captions"] if v["scene"] == beat["scene"]]
+        self.assertEqual(flags, [{"scene": beat["scene"], "text": words[1], "frames": 14}])
+        self.assertEqual(report["cues"][-1]["end"], report["frames"])
+
     def test_plans_cover_all_frames_and_all_words(self):
         for topic in ("turbo", "chestnut", "metal"):
             plan = json.loads((ROOT / topic / "plan.json").read_text())
@@ -70,9 +80,48 @@ class LearningTests(unittest.TestCase):
     def test_fit_and_mix_are_reachable_from_the_cli(self):
         fit = parser().parse_args(["learning", "fit", "p.json", "--takes", "t", "--out", "o"])
         mix = parser().parse_args(["learning", "mix", "--voice", "v", "--bed", "b", "--out", "o"])
-        self.assertEqual(
-            [command_path(a) for a in (fit, mix)], ["learning fit", "learning mix"]
+        render = parser().parse_args(
+            ["learning", "render", "p.json", "--scenes", "s.mjs", "--assets", "img", "--crf", "19", "--out", "o"]
         )
+        peek = parser().parse_args(
+            ["learning", "peek", "p.json", "--scenes", "s.mjs", "--assets", "img", "--out", "o.png"]
+        )
+        self.assertEqual(
+            [command_path(a) for a in (fit, mix, render, peek)],
+            ["learning fit", "learning mix", "learning render", "learning peek"],
+        )
+        self.assertEqual(render.assets, Path("img"))
+        self.assertEqual(render.crf, 19)
+        self.assertEqual(peek.assets, Path("img"))
+
+    def test_assets_and_crf_validation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            not_a_dir = root / "photo.jpg"
+            not_a_dir.write_bytes(b"jpg")
+            scene = root / "art.mjs"
+            scene.write_text("export function create() { return () => []; }")
+            bad_assets = argparse.Namespace(
+                learning_command="render",
+                plan=self.path,
+                scenes=scene,
+                assets=not_a_dir,
+                mix=None,
+                out=root / "cut-a",
+            )
+            with self.assertRaisesRegex(ValueError, "directory"):
+                run(bad_assets)
+            bad_crf = argparse.Namespace(
+                learning_command="render",
+                plan=self.path,
+                scenes=scene,
+                assets=None,
+                crf=40,
+                mix=None,
+                out=root / "cut-b",
+            )
+            with self.assertRaisesRegex(ValueError, "10 and 28"):
+                run(bad_crf)
 
     def test_check_offline_estimates_and_bad_alignment(self):
         result = parser().parse_args(["learning", "check", str(self.path)])
