@@ -5,6 +5,10 @@
 - [Make a learning video](docs/LEARNING_VIDEOS.md) by letting the obvious idea fail on screen. Try a 3D metal detector, turbo or chestnut with timed captions, music and sound effects. Bring your own narrator.
 - Make a build-up film. It starts with the dumbest version of a machine, breaks it, bolts on a fix, names the part and goes again. There's a new cartoon look with ink lines, cutaway pipes and big yellow part names. The examples are a '94 Legacy whose turbo needs six inventions to survive itself and a dad with an on button, steering and a turbo.
 - Put a little 3D person in a learning video. They hold props, react to the words as they're spoken and take the fall when something bursts. Preview a scene as a contact sheet, let your spoken takes set the timing and duck the music under the voice. Swap the narrator and the chestnut still bursts on cue.
+- Three mouse films show how far one small request can go. One ends with a power plant, one is told to the police and one treats the cookie as an infinite loop.
+- Build a warmer backing band for a song, with swung drums, funk bass, electric piano, guitar, horns and marimba that lift in the chorus. [Write a catchier hook](docs/CATCHY_VOCALS.md) lists what made earlier vocals drag.
+- On a Mac, finished videos use Apple's audio encoder when it's available. Peaks came out the same as before on seven masters.
+- Checking a release no longer means opening the public video, so a finished film shouldn't start playing in the room.
 
 - Portland and the Oregon coast still come first. Each day the wildlife radar also looks for story ideas in one of 49 biodiversity hotspots. The field scout checks the same area for jumps in reports and unusual flowering.
 

@@ -284,7 +284,8 @@ song folder and among the channel’s uploads, including private drafts.
 When both cuts are authorized for public release, publish them together.
 Reuse a matching upload after checking the cut and its credits. Track any
 standalone science Short separately. [Link the Short to the full song](VIDEO_DISTRIBUTION.md#give-the-short-a-destination)
-and verify public playback of both IDs. Save both URLs in the song’s release
+and verify that both IDs are public and processed, from the API or Studio.
+Leave the public pages closed. They can start playing out loud. Save both URLs in the song’s release
 record, or flag the missing cut and the specific blocker.
 
 For releases, preregister one audience hypothesis and a comparable baseline.
