@@ -118,10 +118,11 @@ temporary reference encoded only from the approved master.
 
 ## Review and approve
 
-Rendering establishes technical validity, not creative approval. Watch the
+Rendering establishes technical validity, not creative approval. Review the
 complete file, including first and last frames, and inspect title spelling,
-audio start/end, sync, unexpected silence, and picture behavior. Then record
-that review:
+audio start/end, sync, unexpected silence, and picture behavior. For agent
+runs, do this silently with a full decode, extracted frames and a file-based
+listening tool. Then record that review:
 
 ```bash
 ./scripts/eprs youtube-approve \
@@ -184,5 +185,5 @@ then presented truthfully in the thumbnail assets.
 For a Studio upload that has become stale after a native file-picker handoff,
 keep the video ID and reopen the exact `/video/<id>/edit` route in a fresh
 authenticated tab. Re-derive controls from a fresh UI snapshot, resume at the
-remaining gate, and verify the public watch page before recording the EPRS
-receipt. This preserves the approved FINAL bytes while avoiding a second upload.
+remaining gate, and verify the public release from the API, `oEmbed` or a muted
+headless browser before recording the EPRS receipt. This preserves the approved FINAL bytes while avoiding a second upload.

@@ -152,6 +152,23 @@ voice skill): plain words, contractions, no em dashes, and humor that is dry,
 folksy or delighted and helps explain the evidence. The joke can be big. The
 facts underneath it stay exact.
 
+## Keep scheduled work silent
+
+Shane may be on a work call while this runs. Nothing plays through the Mac's
+speakers, before or after an upload, and system volume stays where it is.
+
+- If a task says to confirm public playback, confirm that the video is public
+  and processed. Use the YouTube Data API, anonymous `oEmbed` or the text in
+  Studio's Content list. Don't play it.
+- Don't open a public Shorts or watch page, or a local film, in a live Chrome
+  profile. Those pages can start with sound before anything can mute them. Don't
+  press Play on Studio's preview.
+- When only the rendered page will answer the question, such as a Related video
+  link, use a separate headless Chromium with `--mute-audio`. If that isn't
+  available, skip the check and say so in the receipt.
+- Review films with an FFmpeg decode and a contact sheet, and sound with a
+  file-based listening tool. Never use `open`, QuickTime, `afplay` or `ffplay`.
+
 ## Ledger and dogfooding
 
 `.eprs-local/scout/ledger.jsonl` holds one line per reported lead with its

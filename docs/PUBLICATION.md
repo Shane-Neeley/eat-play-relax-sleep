@@ -104,7 +104,9 @@ Before the skill uploads anything, give it the exact handoff and require it to:
 - use only the handoff-bound video, metadata, thumbnail, captions, and chapters;
 - apply no broader visibility than `metadata.visibility_intent`;
 - verify upload, processing, checks, final visibility, and the resulting video
-  ID rather than treating an open dialog or progress bar as success; and
+  ID rather than treating an open dialog or progress bar as success. Do this
+  silently from the API, anonymous `oEmbed` or Studio's text. Leave the public
+  page and Studio's Play button alone; and
 - return the fields required by `eprs.youtube-publication-receipt/v1`.
 
 Keep comments **On** for every eligible video and Short. After publication,

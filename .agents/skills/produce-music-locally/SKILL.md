@@ -56,7 +56,8 @@ choices with a recorded seed. Use `--voice-score` to check the intended part,
 audition a familiar and a different reference over the same line, and save
 the choice in `concept.vocals.cast`. For scratchy vowels compare the dry cue,
 `eprs vocal-tone --tone smooth` and another take at matched loudness.
-Keep all automatic review off the speakers. Never change system volume.
+Keep all automatic review and post-upload checks off the speakers, and leave
+system volume alone. The silent work rule in AGENTS.md covers public video pages too.
 
 For a new production run `scripts/eprs produce status --summary`, then
 `scripts/eprs produce brief --key KEY --format song`. Choose `short`, `long`

@@ -108,8 +108,9 @@ on-demand production; use deeper modules when they serve the actual song.
 - Keep agent work silent. Render to files, decode offscreen and set browsers
   muted before playback. Never route audio to speakers or change system volume.
   This includes after an upload. Public YouTube watch and Shorts pages can start
-  with sound in a signed-in browser, so confirm a release from the API or its
-  Studio status. Reveal a finished film with `open -R`, never `open`.
+  with sound in a signed-in browser, so confirm a release from the API, `oEmbed`
+  or Studio's text. Don't press Play there. If only the rendered page will do,
+  use a separate headless browser with `--mute-audio`. Reveal a finished film with `open -R`, never `open`.
   Use authorized audio-capable review for listening. A transcript, classifier or
   similarity score alone cannot establish what a mix sounds like.
 - Follow docs/PUBLICATION.md for the exact export. Ordinary authored music and

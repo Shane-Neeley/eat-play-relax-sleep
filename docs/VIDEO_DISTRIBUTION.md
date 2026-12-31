@@ -10,11 +10,11 @@ Give viewers something to listen or look for, then let the song deliver it. The 
 | A field puzzle you can sing | Put both plumages, the two objects or the disputed mark in view. Give the viewer one thing to find on the first beat. | Let the refrain name the clue. Show it long enough to check. Use a credited real image alongside the illustration. |
 | A change you can hear or see | Play the pencil before the band comes back, or show what the sand does when the plate changes mode. | Repeat the passage with the change audible or visible. The viewer should be able to point to what moved. [Pencil arrangement](../examples/keep-that-part/PRODUCTION.md) · [Editable science films](../examples/the-smallest-experiment/README.md) |
 
-Choose two possible openings on the edit timeline. Play each once at phone size with sound off, then listen to the full phrase in context. Which makes sense before the caption explains it? Which ends on a musical landing? Start with one public lead. Try 12–25 seconds when the phrase fits, and give a longer reveal the time it needs. Keep source timecodes for the alternatives.
+Choose two possible openings on the edit timeline. Review each at phone size with sound off, then check the full phrase in context with a file-based listening tool. Which makes sense before the caption explains it? Which ends on a musical landing? Start with one public lead. Try 12–25 seconds when the phrase fits, and give a longer reveal the time it needs. Keep source timecodes for the alternatives.
 
 ## Put the evidence in the picture
 
-Give the viewer a few beats to make a guess. Then show the detail that changes the answer. Put a readable source beside the clue each time the evidence changes. Keep credits clear of the subject, subtitles and player controls. Play the exported clip once at phone size. Can a viewer see the mark, read who recorded it and hear the musical answer in that pass? Give the shot another beat if it asks them to do too much.
+Give the viewer a few beats to make a guess. Then show the detail that changes the answer. Put a readable source beside the clue each time the evidence changes. Keep credits clear of the subject, subtitles and player controls. Review the exported clip silently at phone size and audition its sound with a file-based tool. Can a viewer see the mark, read who recorded it and hear the musical answer in that pass? Give the shot another beat if it asks them to do too much.
 
 Consider a cut of the [bigscale goatfish Short](https://www.youtube.com/shorts/dmrV2JOPumU). Each of these three shots answers a different question.
 
@@ -42,7 +42,7 @@ Two native X posts illustrate the craft. MBARI gives its recurring deep-sea seri
 
 Frame a clean portrait master around the subject. Use a title that gives the viewer a job and an opening that lets them try it. A Short can reveal the answer and still give someone a reason to play the full song. Name that reason after the payoff if there is one. If the existing Short already does the job, use it as the destination or comparison and spend the next edit on another episode.
 
-After an authorized upload, use YouTube Studio’s **Content → Short → Related video** to select the matching public or unlisted film on the same channel. Save, then open the viewer-facing Short and verify that the link below the handle leads to the right film. This requires advanced feature access. URLs in Shorts descriptions and comments do not provide that clickable path. [Related video](https://support.google.com/youtube/answer/14075157) · [YouTube link behavior](https://support.google.com/youtube/answer/13748639)
+After an authorized upload, use YouTube Studio’s **Content → Short → Related video** to select the matching public or unlisted film on the same channel. Save, then verify that the link below the handle leads to the right film in a separate headless Chromium started with `--mute-audio`. Opening the Short in a live browser can play it out loud. This requires advanced feature access. URLs in Shorts descriptions and comments do not provide that clickable path. [Related video](https://support.google.com/youtube/answer/14075157) · [YouTube link behavior](https://support.google.com/youtube/answer/13748639)
 
 ## Run a three-release test
 

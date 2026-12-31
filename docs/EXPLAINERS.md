@@ -94,7 +94,8 @@ longer than the picture. Omit `--voice` for a silent film. The encoder checks
 the renderer exit status, decodes and counts frames, checks format and audio
 presence, then creates a new H.264 MP4 without overwriting a prior cut.
 Review motion, text legibility at phone size, source correspondence, narration
-and the ending before distributing. Rendering has no upload step.
+and the ending before distributing. Agents review silently, with decoded frames
+and file-based listening. Rendering has no upload step.
 
 ## Bring back a picture from another renderer
 

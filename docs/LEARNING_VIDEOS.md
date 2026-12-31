@@ -117,7 +117,7 @@ Borrow the experiment inside a regular film when it earns the time. Preserve the
 
 ## Handoff
 
-Review the final encode in motion at phone size, inspect the fastest labels and listen through a speaker-sized mono mix. Check all claims and credits, decode the entire file, then write a standalone YouTube title and source-linked description and a separate short X line. Prepare a useful still and record the exact export hash. Follow [publication](PUBLICATION.md) and [distribution](VIDEO_DISTRIBUTION.md). Use private operator settings for accounts. A personal channel can require approval of the exact post. Resolve any outstanding upload before trying again.
+Review the final encode at phone size, inspect the fastest labels and check a mono mix. Agents do this silently, with contact sheets or a muted headless browser for the picture and a file-based listening tool for the sound. Show someone a finished file with `open -R`, which doesn't play it. Check all claims and credits, decode the entire file, then write a standalone YouTube title and source-linked description and a separate short X line. Prepare a useful still and record the exact export hash. Follow [publication](PUBLICATION.md) and [distribution](VIDEO_DISTRIBUTION.md). Use private operator settings for accounts. A personal channel can require approval of the exact post. Resolve any outstanding upload before trying again.
 
 ## Further craft references
 
