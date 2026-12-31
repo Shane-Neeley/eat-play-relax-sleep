@@ -18,7 +18,7 @@ Use the directness of the references. Keep the narration, diagrams and score ori
 
 [`visuals/learning-stage.mjs`](../visuals/learning-stage.mjs) is served to every Three.js scene as `./stage.mjs`.
 
-- `person(THREE, colors)` returns a one-unit-tall character with `root`, `pose(values, seconds)` and `reach(prop, x, y, z)`. Scale the root to fit the set. `POSES` has rest, shrug, cheer, think and slump. `blend` moves between them. `doubleTake` times a look back.
+- `person(THREE, colors)` returns a one-unit-tall character with `root`, `pose(values, seconds)`, `reach(prop, x, y, z)` for holding things and `hand(side)` for tying a string to them. Scale the root to fit the set. `POSES` has rest, shrug, cheer, think and slump. `blend` moves between them. `doubleTake` times a look back.
 - `cues(beat)` returns `said(word, nth)`, the second a word is spoken. A new take carries the action with it. A rewrite that drops the word stops the render, so nothing drifts quietly.
 - `follow(beat, marks, seconds)` maps action blocked in fixed seconds onto a new read. Mark the words that matter, as the chestnut does, and the burst still lands on “burst”.
 - `framing(shots, seconds)` eases through a list of `[second, x, y, z, zoom, move]`.

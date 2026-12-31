@@ -123,7 +123,7 @@ export function person(T, {shirt = 0xff6530, trousers = 0x2b4468, skin = 0xb9795
     const [upper, lower] = [mat, end === 'skin' ? 'skin' : mat].map(m => part(root, stick, m, [0, 0, 0], [width, 1, width]));
     const joint = part(root, ball, mat, [0, 0, 0], [width * 1.04, width * 1.04, width * 1.04]);
     const tip = part(root, ball, end, [0, 0, 0], endScale);
-    return (from, target, hint) => {
+    const place = (from, target, hint) => {
       const to = target.clone().sub(from);
       const d = Math.min(Math.max(to.length(), 1e-4), length * .995);
       to.normalize();
@@ -137,6 +137,7 @@ export function person(T, {shirt = 0xff6530, trousers = 0x2b4468, skin = 0xb9795
       joint.position.copy(elbow);
       tip.position.copy(hand);
     };
+    return Object.assign(place, {tip});
   }
   const arms = [1, -1].map(s => [s, limb('shirt', 'skin', .031, .39, [.042, .042, .042])]);
   const legs = [1, -1].map(s => [s, limb('trousers', 'shoes', .043, .43, [.05, .036, .085])]);
@@ -178,6 +179,11 @@ export function person(T, {shirt = 0xff6530, trousers = 0x2b4468, skin = 0xb9795
     root.updateWorldMatrix(true, false);
     return root.worldToLocal(object.localToWorld(new T.Vector3(x, y, z))).toArray();
   }
+  // Where a hand ended up in the world, to tie a string to it. Pose first.
+  function hand(side, target = new T.Vector3()) {
+    root.updateWorldMatrix(true, true);
+    return arms[side === 'left' ? 0 : 1][1].tip.getWorldPosition(target);
+  }
   pose({});
-  return {root, pose, reach};
+  return {root, pose, reach, hand};
 }

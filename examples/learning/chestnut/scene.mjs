@@ -259,6 +259,9 @@ export function create(T, renderer, plan) {
   const sam=person(T,{shirt:0xff6530});
   const figure=group(scene);
   figure.add(sam.root);
+  const twine=new T.MeshBasicMaterial({color:0x7cc7ff});
+  const string=mesh(scene,new T.CylinderGeometry(.04,.04,1,8),twine);
+  const knot=mesh(scene,new T.SphereGeometry(.11,12,8),twine);
   const shadow=mesh(scene,new T.CircleGeometry(1,28),
     new T.MeshBasicMaterial({color:0x04121a,transparent:true,opacity:.6}));
   const chip=mesh(figure,new T.DodecahedronGeometry(.075),rind);
@@ -321,19 +324,20 @@ export function create(T, renderer, plan) {
       const bask={x:.3,turn:-.25,lean:-.1,look:[-.35,-.75],brow:.6,mouth:1,left:[.15,.42,-.1],right:[-.15,.42,-.1],tilt:.05*sin(s*3)};
       return blend(blend(blend(wary,duck,ease(s,.55,.75)),peek,go(5)),bask,go(7,.4));
     }
+    // A string from the flap to the ground, so nobody stands in front of the X.
     const ready={...watch,x:.1,mouth:.3,brow:.3};
-    const crouch={...ready,squat:.7,left:[.2,.3,-.12],right:[-.2,.3,-.12]};
-    const tug=tugAt(s), hand=1+.1*tug, kick=.05*sin(s*11);
-    const hang={turn:0,look:[0,-.45],brow:.2,mouth:0,
-      left:[.06,hand,.04],right:[-.06,hand,.04],leftFoot:[.1,.05+kick,.04],rightFoot:[-.1,.05-kick,-.02]};
-    const strain={...hang,look:[0,-.6],brow:-1,mouth:-1,leftFoot:[.16,.24,-.1],rightFoot:[-.16,.24,-.1]};
-    let on=blend(hang,strain,ease(s,GRAB,GRAB+.12));
+    const tug=tugAt(s), sway=.03*sin(s*21)*tug;
+    const hold={turn:-1.05,look:[0,-.45],brow:.2,mouth:0,left:[.05,.66,.33],right:[-.05,.6,.25],
+      leftFoot:[.09,0,.1],rightFoot:[-.09,0,-.1]};
+    const heave={...hold,x:.12,lean:-.34-.1*tug,look:[0,-.3],brow:-1,mouth:-1,squat:.35+sway,
+      leftFoot:[.09,0,.3],rightFoot:[-.09,0,.08]};
+    let on=blend(hold,heave,ease(s,GRAB,GRAB+.12));
     // Defeated look to camera, then a look up as the second slit arrives.
-    on=blend(on,{...hang,look:camera,mouth:-.25},ease(s,1.98,2.12));
-    on=blend(on,{...hang,look:[.25,-.75],brow:1},ease(s,2.38,2.5));
-    on=blend(on,strain,ease(s,3.2,3.35));
-    on=blend(on,{...hang,look:camera,mouth:1,brow:1},ease(s,4.25,4.45));
-    return blend(blend(ready,crouch,ease(s,.55,.8)),on,ease(s,LEAP,GRAB-.05));
+    on=blend(on,{...hold,turn:-.5,look:camera,mouth:-.25},ease(s,1.98,2.12));
+    on=blend(on,{...hold,look:[.1,-.75],brow:1},ease(s,2.38,2.5));
+    on=blend(on,heave,ease(s,3.2,3.35));
+    on=blend(on,{...hold,turn:-.35,look:camera,mouth:1,brow:1},ease(s,4.25,4.45));
+    return blend(ready,on,ease(s,LEAP,GRAB-.05));
   }
   function stage(step,s,t){
     const [cx,cy,,zoom]=framing(shots[step],s);
@@ -365,18 +369,7 @@ export function create(T, renderer, plan) {
     const px=3.35+x-.28*fall;
     const hip=(HIP-.31*ease(fall,.55,1))*SIZE+y*SIZE+1.25*sin(pi*fall);
     const world=new T.Vector3(cx+px/zoom,cy+(GROUND+hip)/zoom,8);
-    let size=SIZE/zoom;
-    const leap=step===5?clamp((s-LEAP)/(GRAB-LEAP)):0;
-    if(leap>0){
-      nut.updateMatrixWorld(true);
-      const tip=nut.localToWorld(flapTip(curlAt(s)));
-      // Small enough up there that both cuts stay in view.
-      const small=SIZE*.66;
-      size+=(small-size)*leap;
-      const grip=1+.1*tugAt(s)-HIP;
-      world.lerp(new T.Vector3(tip.x,tip.y-grip*small+.03,8),leap*(2-leap));
-      world.y+=1.1*sin(pi*leap)*(1-leap);
-    }
+    const size=SIZE/zoom, throwing=step===5?clamp((s-LEAP)/(GRAB-LEAP)):0;
     figure.position.copy(world);
     figure.scale.setScalar(size);
     figure.rotation.z=-2.5*pi*fall;
@@ -384,9 +377,22 @@ export function create(T, renderer, plan) {
     chip.visible=plop>0&&fall>=1;
     chip.position.set(-(.17+1.6*(1-plop)**1.5),.2,0);
     chip.rotation.set(plop*5,1,plop*3);
-    shadow.visible=leap<1;
     shadow.position.set(cx+(px+.35*fall)/zoom,cy+(GROUND+.02)/zoom,7);
-    shadow.scale.set((.5+.45*fall)*(1-leap)/zoom+.001,.1/zoom,1);
+    shadow.scale.set((.5+.45*fall)/zoom,.1/zoom,1);
+    // The string flies up, catches the flap and stays tied to it.
+    string.visible=throwing>0;
+    if(throwing>0){
+      nut.updateMatrixWorld(true);
+      sam.root.updateWorldMatrix(true,true);
+      const hand=sam.hand('left',new T.Vector3()), tip=nut.localToWorld(flapTip(curlAt(s)));
+      const end=hand.clone().lerp(tip,throwing);
+      end.y+=.9*sin(pi*throwing)*(1-throwing);
+      const along=end.clone().sub(hand);
+      string.position.copy(hand).addScaledVector(along,.5);
+      string.scale.set(1,along.length(),1);
+      string.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),along.normalize());
+      knot.visible=true;knot.position.copy(end);
+    } else knot.visible=false;
   }
   return function draw(step,p,t){
     const second=beats[step](p*plan.beats[step].seconds);
@@ -399,7 +405,7 @@ export function create(T, renderer, plan) {
         angle=-.47+.75*p;
         break;
       case 1:
-        title=second<.42?0:second<2.3?1:2;
+        title=second<.2?0:second<2.3?1:2;
         first=next=1-f(.02,.4);
         open=f(1.75,3.05);
         damp=f(2.62,3.3);
