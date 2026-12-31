@@ -14,6 +14,27 @@ This is the teaching move to borrow from David Macaulay's *The Way Things Work*.
 
 Use the directness of the references. Keep the narration, diagrams and score original. A photographed machine may supply dimensions or relationships without supplying reusable footage. These visual observations don't identify the creators' tools or narrators.
 
+## The build-up
+
+Start here for a machine. [The turbo that needs six inventions](../examples/learning/turbo-buildup) is the worked example. We took it from [the skyscraper trash chute](https://x.com/Arch_Dokun77/status/2137629646288208221), which runs 440 words in 146 seconds.
+
+1. Open on the version anyone would build. “A straight steel pipe.” “Aim a leaf blower at it.”
+2. Break it, loudly, with a real failure. Bolt on one part that fixes that failure and nothing else. Then name it. “That's the wastegate.”
+3. Let the fix cause the next failure where that's true. Do it six or seven times. Every part stays on screen, so the machine grows.
+4. Turn once. “You might think one gigantic turbo would beat them all.”
+5. Finish on the ordinary thing seen fresh, with every part still working.
+
+Aim for two to two and a half minutes at about 185 words a minute, with gaps under a quarter of a second. Slower than 160 drags. Set the plan's `"shape"` to `open` and `"look"` to `story`.
+
+Fill the frame. The first cuts floated small objects on dark blue and looked like slides. Build one bright place with a sky, a road and people who live there, saw it open and never leave it. [`visuals/learning-toon.mjs`](../visuals/learning-toon.mjs) is served as `./toon.mjs`.
+
+- `toon(THREE)` returns `paint(color)` for flat, softly shaded materials. Pass it to `person` as `paint`.
+- `inked(THREE, renderer)` returns `draw(scene, camera)` and puts an ink line around everything. Put smoke, fire and arrows on layer 1 to keep them clean. Set `userData.ink = 0` on distant scenery.
+- `trough(THREE, curve, radius)` is a pipe with its near half sawn off. `chevrons` sends bold arrows along the same curve.
+- In the story look, `draw` can return tags such as `{text, x, y, to, grow}` for a big yellow name with an arrow. Captions get rounder and credits move to the description, so list the sources there.
+
+Work out when each event happens from the spoken words, then make the whole scene a function of that clock. Give the background something to do. A cow that overtakes the car explains two engines better than a number.
+
 ## People and camera
 
 [`visuals/learning-stage.mjs`](../visuals/learning-stage.mjs) is served to every Three.js scene as `./stage.mjs`.

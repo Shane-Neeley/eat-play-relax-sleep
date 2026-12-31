@@ -76,9 +76,9 @@ export function framing(shots, seconds) {
 }
 
 export function person(T, {shirt = 0xff6530, trousers = 0x2b4468, skin = 0xb97950,
-  hair = 0x2a1a16, shoes = 0xfff3d7} = {}) {
+  hair = 0x2a1a16, shoes = 0xfff3d7, paint = null} = {}) {
   const root = new T.Group(), hips = new T.Group(), chest = new T.Group(), head = new T.Group();
-  const cloth = color => new T.MeshStandardMaterial({color, roughness: .8});
+  const cloth = paint || (color => new T.MeshStandardMaterial({color, roughness: .8}));
   const mats = {shirt: cloth(shirt), trousers: cloth(trousers), skin: cloth(skin), hair: cloth(hair),
     shoes: cloth(shoes), white: new T.MeshBasicMaterial({color: 0xffffff}), ink: new T.MeshBasicMaterial({color: 0x1b1a22})};
   const ball = new T.SphereGeometry(1, 20, 14), stick = new T.CylinderGeometry(1, 1, 1, 12), cube = new T.BoxGeometry();

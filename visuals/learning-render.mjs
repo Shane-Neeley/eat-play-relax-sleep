@@ -20,6 +20,7 @@ const files = new Map([
   ['', ['text/html', '<!doctype html><meta charset="utf-8"><script type=module src="draw.js"></script>']],
   ['draw.js', ['text/javascript', await readFile(new URL('./learning-draw.mjs', import.meta.url))]],
   ['stage.mjs', ['text/javascript', await readFile(new URL('./learning-stage.mjs', import.meta.url))]],
+  ['toon.mjs', ['text/javascript', await readFile(new URL('./learning-toon.mjs', import.meta.url))]],
   ['clock', ['application/json', await readFile(clock)]],
   ['scene.mjs', ['text/javascript', await readFile(scene)]],
 ]);
@@ -58,6 +59,9 @@ const server = createServer(async (req,res) => {
     if(count===total) done();
   } catch(err) { res.destroy(); fail(err); }
 });
+// Node hangs up on a quiet connection after 5 seconds. A slow frame is quiet, not finished.
+server.keepAliveTimeout = 0;
+server.requestTimeout = 0;
 const profile = await mkdtemp(join(tmpdir(),'eprs-learning-'));
 try {
   server.listen(0,'127.0.0.1');

@@ -13,6 +13,10 @@ Own the edit. Resolve loose prompts like “eduslop about a ’94 Legacy turbo�
 - For a product, verify market, year and variant. Distinguish the specific object from the simplified model. For a physical process, check directions, units, scales and boundary conditions. Verify each factual line and drawn claim against primary evidence. Keep retrieval date, relevant passage or figure, uncertainty and arithmetic privately. Replace weak claims. Source links alone grant no media rights.
 - Find two ways into the picture. Choose the one that makes a stranger predict something. Write the shortest spoken version that lets the viewer beat you to the answer. For personality, consult the requested author's available voice guide privately. Avoid invented experiences. For comedy, take a plausible wrong answer seriously, let the picture contradict it and leave air before the reply. For straight science, let the new observation be the surprise.
 
+## Default to the build-up
+
+For “how does it work” make [the build-up](../../../docs/LEARNING_VIDEOS.md#the-build-up). Simplest version, loud failure, one part that fixes it, “That's the ___.” Repeat six or seven times while the machine grows in one bright, inked, lived-in cutaway. Two to two and a half minutes, about 185 words a minute. Study the reference the person actually sent before writing. Count its words, failures and named parts. A short diagram on a dark background isn't this format.
+
 ## Give someone a small problem
 
 Put a person in it. They want one ordinary thing, like a ring back or a coffee delivered, and each fix hands them the next problem. Join beats with “so” or “but”. If only “and then” fits, cut or reorder. Plant something early that pays off last. Use the silent [stage character](../../../docs/LEARNING_VIDEOS.md#people-and-camera) or cast your own. A gag should show the mechanism. Feet on a turbine shaft show its speed. The same tug fails on one slit and works on two. Play it straight. Let the viewer know more than the character, and hold a beat after the joke. Look for the true odd detail in the history before inventing one.
