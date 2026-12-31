@@ -146,6 +146,11 @@ unknown, and all-rights-reserved material remains reference-only.
 
 ## Verify the result
 
+For a science film, try the [musical field test](../../../docs/LEARNING_VIDEOS.md#music-and-field-films).
+Show the credited record, let a viewer predict the result, then repeat the
+comparison with one detail changed. Use primary research for the mechanism.
+Return to the original record and say exactly what it can establish.
+
 Match checks to the work performed:
 
 - Re-run the exact EPRS freeze command and confirm it resolves idempotently.

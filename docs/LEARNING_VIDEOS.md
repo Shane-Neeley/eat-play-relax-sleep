@@ -1,0 +1,72 @@
+# Learning videos
+
+Ask an agent with the [learning-videos skill](../.agents/skills/learning-videos/SKILL.md) to “make eduslop about a 1994 Subaru Legacy turbo”, “show me how chestnuts work” or “make a musical learning video from today's animal research”. The agent researches and directs. The CLI checks the plan, times the captions and renders the film. It has no account or network research step.
+
+## Teach one principle
+
+Try this with a chestnut and a turbo. A roasting chestnut needs somewhere for steam to go. A turbo needs a way to let some exhaust miss the turbine. Draw the original path, keep the input the same, then open a second path. Can a viewer predict what happens next? Now point to where the analogy breaks. The chestnut has a fixed vent. The wastegate moves, controlling how much power reaches a rotating shaft.
+
+This is the teaching move to borrow from David Macaulay's *The Way Things Work*. Start with an object someone knows. Open it up, trace a physical relationship, let the viewer play with it, then find that relationship in an unlikely second object. A detail can reward pausing. Sequence the explanation so the viewer can discover it first.
+
+- In the [sugarcane press](https://x.com/nbaschez/status/2129345324418310653), the first attempt loses juice. By about 12 seconds there's a tray. At 18 seconds a roller is singled out. At 24 seconds you can follow the liquid. By 65 seconds the whole layout makes sense. Keep the result of each fix in the next shot.
+- The [trash chute](https://x.com/JonahDispatch/status/2137902145437331497) returns to the same building between problems. Around 10–25 seconds it's about speed and impact. Around 35–50 it's about airflow. Return to a recognizable landmark before posing the next problem.
+- In the [metal detector](../examples/learning/metal/plan.json), let a magnet find a nail and miss gold. A changing field makes a conductor answer. Let the viewer hear the same tone over two different targets. Moving to orbit changes the measurement entirely. [EMIT](https://earth.jpl.nasa.gov/emit/system/downloadable_items/49_EMIT_Fact_Sheet_FINAL_%281%29.pdf) maps surface minerals. The meteorite is an imagined punchline. A beep can't authenticate it.
+
+Use the directness of the references. Keep the narration, diagrams and score original. A photographed machine may supply dimensions or relationships without supplying reusable footage. These visual observations don't identify the creators' tools or narrators.
+
+## Make a first cut
+
+From a source checkout with Python 3.11+, the check needs only the standard library. Rendering needs FFmpeg with libx264 and ffprobe. For 3D use Node 22, the locked [visuals](../visuals/package.json) dependencies (`npm ci --prefix visuals` for a new environment) and Chrome or Chromium with WebGL2. Set `CHROME_BIN` if necessary. For 2D use Pillow 11+. The example scores use NumPy. Use existing environments on a managed machine. No model, API key or personal recording is required.
+
+```sh
+topic=metal
+demo=examples/learning/$topic
+work=.eprs-local/learning-videos/$topic
+./scripts/eprs learning check "$demo/plan.json"
+./scripts/eprs explainer export-html "$demo/plan.json" --output "$work/board.html"
+python3 examples/learning/score.py "$topic" "$work/audio"
+./scripts/eprs learning render "$demo/plan.json" --scenes "$demo/scene.mjs" \
+  --mix "$work/audio/mix.wav" --out "$work/take-1"
+```
+
+Use a new destination per attempt. Open `board.html#preview` for a silent timing board. Its text cards cannot verify motion. Inspect `take-1/film.mp4`, `still.png`, `captions.srt`, `sources.txt` and the saved plan. The example command scores the film without narration. Omit `--mix` for a silent draft. Use `topic=turbo` or `topic=chestnut` for the other films. Both also take `--scenes "$demo/scenes.py"` for the lighter illustrated version.
+
+For a new story, author new scenes, captions, music and cues. Use a new ignored folder. Record what the viewer predicts, what visibly contradicts it, the single changed variable, the event to hear and where to hold. Compare opening stills. Check the whole plan with a source in hand before investing in animation. If a board export fails, report that step and inspect the actual scene samples. A local plan check alone proves no artwork was rendered.
+
+### Plan and drawing contract
+
+Use the [explainer plan](EXPLAINERS.md) plus the following fields. The three example directories are executable fixtures.
+
+- Each source has an `id`, HTTP(S) `url`, short `supports` note and optional on-screen `label`. Include the specific figure or page where useful. Keep private notes, personal paths, secrets and unpublished media out. A credit for an actual photo or recording belongs on screen and in the description too.
+- Each beat has `scene`, `caption`, `source`, `seconds` and `role`. The progression is `hook attempt failure fix retest landing`. Repeat failure and fix pairs as needed, with intermediate retests where useful. One final failure can show a remaining limit. For other narrative structures use the ordinary explainer or music pipeline.
+- Optional `starts` gives one beat-relative onset in seconds per whitespace-separated word, strictly increasing at 30 fps. The first phrase shows from frame zero of the beat, the last holds to its end. Optional `phrases` is an array of strings that must read back as the exact script. Without it the renderer groups up to three words. Check the pace report, especially orphan words and premature answers. Missing starts yield estimates. Align them again after changing a take.
+- In a trusted, self-contained `.mjs` file export `create(THREE, renderer, plan)`. Return a function `draw(step, progress, seconds)` that calls `renderer.render(scene, camera)`. Step is zero-based, progress runs from zero to just below one and seconds is absolute. Use a stable seed and this clock. The local server exposes the selected module, checked clock, player and Three.js modules on a temporary loopback address. It uses a fresh, muted browser profile.
+- Alternatively, a trusted `.py` file defines `frames(plan)` yielding 1080 × 1920 RGB Pillow images. Write exactly `round(beat["seconds"] * 30)` frames per beat. Leave the bottom 29 percent for captions, source and player controls. Both scene types execute code. Review them first. Only the explicit CLI flag selects code.
+- Check two frames either side of the reveal and the pullback. Keep a real pivot fixed. Make the hidden face visible by moving the camera or removing a layer. Show arrows in the correct direction, keep the same physical scale during a comparison and label any schematic exaggeration. Freeze the view during a tricky read. A Blender or other external picture can return through [assemble-picture](EXPLAINERS.md#bring-back-a-picture-from-another-renderer) with captions already drawn.
+
+### Voice, score and mix
+
+Cast for this question. Compare the same opening and payoff at matched levels. Try a dry conversational read, a patient guide or a curious newcomer. Give the quieter question room to land. Check names, numbers, the beat before a joke, speaker continuity and the last consonant. Choose the take that makes the listener want to see the next move. A requested performer stays pinned. Keep other casting open across episodes.
+
+Use a cleared microphone recording or a [local voice](VOICE_POLICY.md). The optional [Qwen runner](../scripts/qwen3_tts_voice.py) supports preset speakers, designed voices and explicitly consented local references. Some small checkpoints ignore style prompts. Verify the audible result. Save raw takes, chosen settings, license and consent privately. No private references in the public examples. Separate script personality from audio identity.
+
+Record or render a cue per beat, compare against a continuous take, then set each duration from the actual read plus any intentional silence. Place each cue at the sum of preceding frame counts divided by 30. For these examples add `--voice path/to/voice.wav` to the score command with a 48 kHz mono PCM16 voice stem exactly 1,600 samples per video frame. It writes separate music, effects and mix WAVs. For your own arrangement use any cleared mixed WAV that fits the film. For a picture-only revision use the same mix. For a sound-only revision use `explainer assemble-picture` with the first cut as picture and the replacement mix as voice.
+
+Use a blind transcript to spot slips, then listen. A transcription can silently skip an unwanted breath or groan. Audit substitutions like “whole” and “hole”, dates, dropped contractions and hyphenated words before copying word timings. A detector beep, the shell cracking or a change in rotor pitch should be heard at the event. Let the music stop for the failed attempt. Bring one recognizable phrase back with the new result. Keep a new score's creative choices in the [producer workflow](PRODUCER.md).
+
+## Music and field films
+
+Borrow the experiment inside a regular film when it earns the time. Preserve the song's form, real observation photos and required, credited animal recording.
+
+1. Let the verse make a guess. Show the actual record long enough to find the clue. Let viewers hear the unmasked call before the instrument answers.
+2. Keep the animal, time scale or instrument fixed while one observation changes. A wingless pond nymph can upset a winter flight story. Return to the same records and count adults separately. A missing report tells you little about search effort.
+3. Bring back the same bass figure or chorus with a changed line. Land it on the frame that resolves the question. For a long film, ask whether the same explanation predicts a second case. Stop at the limits of the evidence.
+4. Review muted, then audio only. Can someone point to the clue? Can someone hear the return? Save the actual answer and any counterexample in the existing song notes. A musical analogy is an illustration. Apply [animal audio requirements](ANIMAL_AUDIO_RELEASE.md) independently.
+
+## Handoff
+
+Review the final encode in motion at phone size, inspect the fastest labels and listen through a speaker-sized mono mix. Check all claims and credits, decode the entire file, then write a standalone YouTube title and source-linked description and a separate short X line. Prepare a useful still and record the exact export hash. Follow [publication](PUBLICATION.md) and [distribution](VIDEO_DISTRIBUTION.md). Use private operator settings for accounts. A personal channel can require approval of the exact post. Resolve any outstanding upload before trying again.
+
+## Further craft references
+
+[Motion Educator](https://github.com/zeative/motion-educator) pairs a model sheet with pinned labels and separate visual and audio critique. [Machine cutaway](https://github.com/doorlessai/explainer-video/blob/main/styles/machine-cutaway-3d/STYLE.md) and [industrial flow](https://github.com/doorlessai/explainer-video/blob/main/styles/industrial-flow-cutaway/STYLE.md) offer different ways to follow a part or a stream. [Explainroo](https://github.com/vincentsch/explainroo) illustrates aligning to the spoken take. [OneTake](https://github.com/feitangyuan/onetake) is useful for thinking through camera continuity. These are reading references. EPRS uses its own scene code and [existing animation stack](ANIMATION_STACK.md).

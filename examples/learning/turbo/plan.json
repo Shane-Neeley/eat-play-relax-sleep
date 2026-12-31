@@ -1,0 +1,176 @@
+{
+  "title": "How much exhaust should a 1994 Subaru Legacy waste?",
+  "sources": [
+    {
+      "id": "legacy",
+      "url": "https://www.cars101.com/subaru_legacy_archive.html",
+      "supports": "The US 1994 Sport Sedan had a turbocharged 2.2-liter boxer four rated at 160 hp. The diagram that follows is a general model of boost control.",
+      "label": "Cars101 · US Sport Sedan"
+    },
+    {
+      "id": "shaft",
+      "url": "https://www.garrettmotion.com/wp-content/uploads/2019/10/GAM_Turbo-Tech-101_BASIC.pdf",
+      "supports": "Pages 1–2 show exhaust driving a turbine coupled to the compressor, which packs more air into the engine. Page 4 describes routing exhaust around the turbine to limit its power.",
+      "label": "Garrett · Turbo Tech 101"
+    },
+    {
+      "id": "gate",
+      "url": "https://www.garrettmotion.com/knowledge-center-category/racing-and-performance/how-turbocharger-wastegates-work-internal-vs-external/",
+      "supports": "A boost signal can open a valve, diverting exhaust around the turbine to regulate shaft speed and boost. Insufficient bypass can cause overboost. The hill and needle illustrate the principle, with no measured values or model-specific control circuit implied.",
+      "label": "Garrett · Wastegates"
+    }
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "scene": "sedan",
+      "seconds": 5.6,
+      "caption": "This ninety-four Subaru Legacy has a turbo. How much exhaust should we waste?",
+      "source": "legacy",
+      "starts": [
+        0.0,
+        0.32,
+        0.82,
+        1.26,
+        1.6,
+        1.92,
+        2.1,
+        3.04,
+        3.2,
+        3.38,
+        3.76,
+        4.24,
+        4.42
+      ]
+    },
+    {
+      "role": "attempt",
+      "scene": "shaft",
+      "seconds": 10.1667,
+      "caption": "None. I paid for all the exhaust. I'm using all the exhaust. It spins a turbine, and the same shaft spins a compressor that packs more air into the engine.",
+      "source": "shaft",
+      "starts": [
+        0.36,
+        1.06,
+        1.24,
+        1.42,
+        1.62,
+        1.9,
+        2.06,
+        2.9,
+        3.08,
+        3.3,
+        3.58,
+        3.76,
+        4.54,
+        4.7,
+        4.96,
+        5.14,
+        5.88,
+        6.0,
+        6.12,
+        6.32,
+        6.7,
+        7.08,
+        7.26,
+        7.62,
+        7.9,
+        8.16,
+        8.38,
+        8.66,
+        8.94,
+        9.1
+      ]
+    },
+    {
+      "role": "failure",
+      "scene": "hill",
+      "seconds": 6.6667,
+      "caption": "Now floor it up a hill. Feed the turbine everything, and boost can shoot past our target.",
+      "source": "gate",
+      "starts": [
+        0.353,
+        0.753,
+        1.113,
+        1.253,
+        1.373,
+        1.553,
+        2.113,
+        2.413,
+        2.613,
+        3.013,
+        4.013,
+        4.313,
+        4.493,
+        4.773,
+        5.013,
+        5.313,
+        5.573
+      ]
+    },
+    {
+      "role": "fix",
+      "scene": "shortcut",
+      "seconds": 4.7,
+      "caption": "Give the exhaust a shortcut, with a little valve called a wastegate.",
+      "source": "gate",
+      "starts": [
+        0.107,
+        0.327,
+        0.487,
+        0.827,
+        1.147,
+        1.527,
+        1.887,
+        2.067,
+        2.287,
+        2.687,
+        3.067,
+        3.247
+      ]
+    },
+    {
+      "role": "retest",
+      "scene": "replay",
+      "seconds": 7.1,
+      "caption": "Same hill. As boost builds, the valve opens. Some exhaust skips the turbine. Watch the needle settle.",
+      "source": "gate",
+      "starts": [
+        0,
+        0.347,
+        0.627,
+        0.927,
+        1.247,
+        1.987,
+        2.047,
+        2.247,
+        3.127,
+        3.247,
+        3.587,
+        4.227,
+        4.427,
+        5.107,
+        5.247,
+        5.467,
+        5.647
+      ]
+    },
+    {
+      "role": "landing",
+      "scene": "answer",
+      "seconds": 3.6,
+      "caption": "So, how much should we waste? Just enough.",
+      "source": "shaft",
+      "starts": [
+        0.107,
+        0.287,
+        0.487,
+        0.627,
+        0.867,
+        1.027,
+        1.407,
+        1.827
+      ]
+    }
+  ]
+}

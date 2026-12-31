@@ -164,6 +164,8 @@ def parser() -> argparse.ArgumentParser:
     configure_patterns(commands)
     from .explainer import add_parser as add_explainer_parser
     add_explainer_parser(commands)
+    from .learning import add_parser as add_learning_parser
+    add_learning_parser(commands)
     from .producer import add_parser
     add_parser(commands)
     jev = commands.add_parser(
@@ -1474,6 +1476,9 @@ def _run_main(argv: list[str] | None = None) -> int:
             else:
                 print(write_pattern(args.name, args.out, bars=args.bars, tempo=args.tempo,
                                     bass_note=args.bass_note, drums_only=args.drums_only))
+        elif args.command == "learning":
+            from .learning import run as run_learning
+            print(json.dumps(run_learning(args), indent=2))
         elif args.command == "explainer":
             from .explainer import run as run_explainer
             print(json.dumps(run_explainer(args), indent=2))

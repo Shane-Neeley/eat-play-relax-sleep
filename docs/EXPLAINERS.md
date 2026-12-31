@@ -1,5 +1,10 @@
 # Science explainers
 
+For a mechanism or a musical field puzzle, try the [learning video method](LEARNING_VIDEOS.md).
+Let the viewer make a prediction. Change one condition, show the consequence,
+then revisit the same view. Keep the original record in sight when a drawing
+takes over. A familiar tune can return with a different answer.
+
 Use `eprs explainer` for a standalone, vertical science film. One JSON plan
 connects each visible claim to evidence and sets the exact picture duration.
 Checking a plan runs locally without fetching URLs or executing scene code.

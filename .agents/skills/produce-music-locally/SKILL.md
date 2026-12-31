@@ -155,6 +155,10 @@ question, concise findings, and timestamps in the EPRS research notes.
 
 ## Keep the creative space open
 
+For a musical explainer or wildlife film, borrow the [learning video method](../../../docs/LEARNING_VIDEOS.md#music-and-field-films).
+Let a verse predict something. Isolate the sound or visible clue that changes the answer.
+Bring the riff back on the result. Keep the animal recording and review requirements in force.
+
 - Treat genre, tempo, meter, tuning, key, form, instrumentation, timbre, fidelity, and performance feel as creative variables rather than defaults to fill in.
 - Support grid-based and free-time work; acoustic, electronic, sample-based, notated, improvised, experimental, generative, and hybrid approaches.
 - Do not add conventional song sections, drums, harmony, vocals, or mastering polish unless they serve the request.

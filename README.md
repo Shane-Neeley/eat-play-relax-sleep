@@ -82,6 +82,7 @@ workflow too. Song-specific lessons belong in each song's ignored
 | Make bounded mid-roll musical decisions with Jev | [JEV conductor lane](docs/JEV.md) |
 | Use Sonic Pi | [Sonic Pi](docs/SONIC_PI.md) · [agent reference](.agents/skills/produce-music-locally/references/sonic-pi.md) |
 | Make a source-linked science short | [Science explainers](docs/EXPLAINERS.md) · [Animation stack](docs/ANIMATION_STACK.md) |
+| Show how something works in 3D | [Learning videos](docs/LEARNING_VIDEOS.md) · [Agent skill](.agents/skills/learning-videos/SKILL.md) |
 | Record, mix, make visuals, or deliver video | [Recording](docs/RECORDING.md) · [Mixing](docs/MIXING.md) · [Pedalboard effects](docs/PEDALBOARD.md) · [Visuals](docs/VISUALS.md) · [Video](docs/VIDEO.md) |
 | Prepare a public release | [Releases](docs/RELEASES.md) · [Publication](docs/PUBLICATION.md) |
 | Contribute code, docs, or skills | [Contributing](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md) · [.agents skills](.agents/skills/README.md) |

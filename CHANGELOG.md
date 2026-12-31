@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Make a learning video](docs/LEARNING_VIDEOS.md) by letting the obvious idea fail on screen. Try a 3D metal detector, turbo or chestnut with timed captions, music and sound effects. Bring your own narrator.
+
 - Portland and the Oregon coast still come first. Each day the wildlife radar also looks for story ideas in one of 49 biodiversity hotspots. The field scout checks the same area for jumps in reports and unusual flowering.
 
 - The developer checks exercise title cards on a fresh install, including Macs without FFmpeg text support.

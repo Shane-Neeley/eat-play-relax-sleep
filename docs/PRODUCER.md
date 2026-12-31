@@ -150,6 +150,11 @@ There is no silent expiry and no implicit second upload on retry.
 
 ## Make the music
 
+For a science song, try a [musical field test](LEARNING_VIDEOS.md#music-and-field-films).
+Give the first chorus a question and the last one an answer the viewer can
+check. Clear space for the real animal call before the band imitates its rhythm.
+Keep a strong song intact when the explanation belongs in a companion Short.
+
 Default to a familiar pocket. `eprs patterns list` and `eprs patterns write`
 provide editable conventional drum/bass starters; see
 [conventional rhythms](CONVENTIONAL_RHYTHMS.md). Keep the anchor stable while

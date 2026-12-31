@@ -1,0 +1,4 @@
+interface:
+  display_name: "EPRS Learning Videos"
+  short_description: "Make a narrated cutaway or musical wildlife puzzle"
+  default_prompt: "Use $learning-videos to make a short film that shows why the obvious first idea fails."

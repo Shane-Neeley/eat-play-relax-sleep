@@ -1,0 +1,159 @@
+{
+  "title": "Why cut an X in a chestnut?",
+  "sources": [
+    {
+      "id": "missouri",
+      "url": "https://ipm.missouri.edu/meg/2009/12/Purchasing-and-Roasting-Chestnuts-for-the-Holidays/",
+      "supports": "One slit can vent moisture. Two crossing slits make peeling easier.",
+      "label": "University of Missouri"
+    },
+    {
+      "id": "davis",
+      "url": "https://postharvest.ucdavis.edu/produce-facts-sheets/chestnut",
+      "supports": "Fresh chestnuts contain 40 to 60 percent moisture.",
+      "label": "UC Davis"
+    },
+    {
+      "id": "clemson",
+      "url": "https://hgic.clemson.edu/factsheet/chestnuts/",
+      "supports": "Steam pressure can burst an unpunctured chestnut during or even after roasting.",
+      "label": "Clemson Extension"
+    },
+    {
+      "id": "nebraska",
+      "url": "https://lancaster.unl.edu/american-chestnuts/",
+      "supports": "Scoring through both outer shell and inner skin before roasting lets steam escape.",
+      "label": "Nebraska Extension"
+    }
+  ],
+  "beats": [
+    {
+      "scene": "cross",
+      "role": "hook",
+      "seconds": 4.5,
+      "caption": "Is that X on a chestnut just there for peeling?",
+      "source": "missouri",
+      "starts": [
+        0.0,
+        0.64,
+        0.92,
+        1.26,
+        1.62,
+        1.76,
+        2.2,
+        2.44,
+        2.76,
+        2.96
+      ]
+    },
+    {
+      "scene": "whole",
+      "role": "attempt",
+      "seconds": 5.7667,
+      "caption": "Imagine roasting one whole. It's about half water. Where does that water go?",
+      "source": "davis",
+      "starts": [
+        0.64,
+        0.9,
+        1.26,
+        1.52,
+        2.22,
+        2.38,
+        2.62,
+        2.88,
+        3.62,
+        3.72,
+        3.86,
+        4.06,
+        4.36
+      ]
+    },
+    {
+      "scene": "pressure",
+      "role": "failure",
+      "seconds": 7.3,
+      "caption": "Roasting turns some of that water into steam. Pressure builds, and the shell can burst.",
+      "source": "clemson",
+      "starts": [
+        0.593,
+        0.973,
+        1.333,
+        1.713,
+        1.853,
+        2.033,
+        2.393,
+        2.713,
+        3.613,
+        3.973,
+        4.693,
+        4.993,
+        5.353,
+        5.613,
+        5.833
+      ]
+    },
+    {
+      "scene": "score",
+      "role": "fix",
+      "seconds": 8.1,
+      "caption": "Rewind. Before roasting, the cut goes through the shell and the thin skin underneath.",
+      "source": "nebraska",
+      "starts": [
+        0.753,
+        1.873,
+        2.193,
+        3.213,
+        3.453,
+        3.653,
+        3.853,
+        4.073,
+        4.253,
+        4.593,
+        5.193,
+        5.333,
+        5.593,
+        6.053
+      ]
+    },
+    {
+      "scene": "vent",
+      "role": "retest",
+      "seconds": 5.3,
+      "caption": "Same heat. Follow the steam. Now it's got a way out.",
+      "source": "nebraska",
+      "starts": [
+        0.533,
+        0.953,
+        1.673,
+        1.953,
+        2.193,
+        2.573,
+        3.093,
+        3.393,
+        3.733,
+        3.873,
+        4.033
+      ]
+    },
+    {
+      "scene": "peel",
+      "role": "landing",
+      "seconds": 5.3,
+      "caption": "One slit vents it. The second? That one's for easier peeling.",
+      "source": "missouri",
+      "starts": [
+        0.433,
+        0.833,
+        1.153,
+        1.513,
+        2.173,
+        2.273,
+        2.893,
+        3.173,
+        3.373,
+        3.533,
+        3.773
+      ]
+    }
+  ]
+}

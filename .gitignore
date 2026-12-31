@@ -58,6 +58,8 @@ notes/
 !.agents/skills/produce-music-locally/**
 !.agents/skills/inaturalist-api/
 !.agents/skills/inaturalist-api/**
+!.agents/skills/learning-videos/
+!.agents/skills/learning-videos/**
 develop-eggs/
 dist/
 downloads/

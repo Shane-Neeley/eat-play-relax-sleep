@@ -19,6 +19,8 @@ handoffs.
 
 ## Included skills
 
+- [learning-videos](learning-videos/SKILL.md) — turn a topic or research finding into an original, source-linked 3D cutaway or field puzzle with a scored, captioned portrait export.
+
 - `produce-music-locally` — use EPRS as the agent-led operating spine for
   prompts, recordings, beats, arrangement, visuals, review, and local release
   handoffs. The folder is self-contained so Codex, Claude Code, OpenCode, and
