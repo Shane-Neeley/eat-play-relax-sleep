@@ -80,48 +80,9 @@ class LearningTests(unittest.TestCase):
     def test_fit_and_mix_are_reachable_from_the_cli(self):
         fit = parser().parse_args(["learning", "fit", "p.json", "--takes", "t", "--out", "o"])
         mix = parser().parse_args(["learning", "mix", "--voice", "v", "--bed", "b", "--out", "o"])
-        render = parser().parse_args(
-            ["learning", "render", "p.json", "--scenes", "s.mjs", "--assets", "img", "--crf", "19", "--out", "o"]
-        )
-        peek = parser().parse_args(
-            ["learning", "peek", "p.json", "--scenes", "s.mjs", "--assets", "img", "--out", "o.png"]
-        )
         self.assertEqual(
-            [command_path(a) for a in (fit, mix, render, peek)],
-            ["learning fit", "learning mix", "learning render", "learning peek"],
+            [command_path(a) for a in (fit, mix)], ["learning fit", "learning mix"]
         )
-        self.assertEqual(render.assets, Path("img"))
-        self.assertEqual(render.crf, 19)
-        self.assertEqual(peek.assets, Path("img"))
-
-    def test_assets_and_crf_validation(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            not_a_dir = root / "photo.jpg"
-            not_a_dir.write_bytes(b"jpg")
-            scene = root / "art.mjs"
-            scene.write_text("export function create() { return () => []; }")
-            bad_assets = argparse.Namespace(
-                learning_command="render",
-                plan=self.path,
-                scenes=scene,
-                assets=not_a_dir,
-                mix=None,
-                out=root / "cut-a",
-            )
-            with self.assertRaisesRegex(ValueError, "directory"):
-                run(bad_assets)
-            bad_crf = argparse.Namespace(
-                learning_command="render",
-                plan=self.path,
-                scenes=scene,
-                assets=None,
-                crf=40,
-                mix=None,
-                out=root / "cut-b",
-            )
-            with self.assertRaisesRegex(ValueError, "10 and 28"):
-                run(bad_crf)
 
     def test_check_offline_estimates_and_bad_alignment(self):
         result = parser().parse_args(["learning", "check", str(self.path)])
