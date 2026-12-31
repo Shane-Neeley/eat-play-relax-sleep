@@ -31,7 +31,9 @@ Fill the frame. The first cuts floated small objects on dark blue and looked lik
 - `toon(THREE)` returns `paint(color)` for flat, softly shaded materials. Pass it to `person` as `paint`.
 - `inked(THREE, renderer)` returns `draw(scene, camera)` and puts an ink line around everything. Put smoke, fire and arrows on layer 1 to keep them clean. Set `userData.ink = 0` on distant scenery.
 - `trough(THREE, curve, radius)` is a pipe with its near half sawn off. `chevrons` sends bold arrows along the same curve.
-- In the story look, `draw` can return tags such as `{text, x, y, to, grow}` for a big yellow name with an arrow. Captions get rounder and credits move to the description, so list the sources there.
+- In the story look, `draw` can return tags such as `{text, x, y, to, grow}` for a big yellow name with an arrow, or inked photo cards `{image, x, y, w, h, rot, grow, label, badge, to}` when `--assets DIR` passes a directory of cleared local photos (such as trip photos or CC0/CC-BY field photos). Captions get rounder and credits move to the description, so list the sources there.
+- Keep transparent layers (glass, liquid, glow) on layer 1 or separated by at least `0.04` units from solid meshes so `inked()` depth-jump detection never produces black Z-fighting speckling.
+- **Story and comic-manual films (`shape: "open"`, `look: "story"`):** True personal stories, travel arcs, and deadpan operating manuals (like [How to operate your dad](../examples/learning/ride-your-dad)) perform best around 75 to 105 seconds (~175 to 185 WPM). Fill the frame from frame 0 with an active multi-room or layered cutaway (avoid starting on a tiny wide house above empty green lawn), plant a visual payoff early that pays off at the end, and mix real photo cards (`--assets`) with the 3D cutaway when real photographs prove the gag or field mark. Space public uploads apart and vary premise, setting, palette, and score between releases rather than uploading a rapid burst of near-identical parodies.
 
 Work out when each event happens from the spoken words, then make the whole scene a function of that clock. Give the background something to do. A cow that overtakes the car explains two engines better than a number.
 
@@ -63,6 +65,9 @@ work=.eprs-local/learning-videos/$topic
 python3 examples/learning/score.py "$topic" "$work/audio"
 ./scripts/eprs learning render "$demo/plan.json" --scenes "$demo/scene.mjs" \
   --mix "$work/audio/mix.wav" --out "$work/take-1"
+# Optional cleared photo cards/textures and x264 quality (default --crf 18):
+./scripts/eprs learning render "$demo/plan.json" --scenes "$demo/scene.mjs" \
+  --assets "$work/photos" --crf 18 --mix "$work/audio/mix.wav" --out "$work/take-2"
 ```
 
 To check gestures and framing without a full render, draw a contact sheet.

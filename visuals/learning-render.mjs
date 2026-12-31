@@ -1,14 +1,14 @@
 // Local, muted Three.js render. Serve a fixed set of in-memory files to a fresh profile.
 import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readdir, readFile, rm, stat} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {extname, join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 
-const [clock, scene] = process.argv.slice(2);
+const [clock, scene, assetsDir] = process.argv.slice(2);
 const chrome = [process.env.CHROME_BIN, process.env.CHROMIUM_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -16,18 +16,33 @@ const chrome = [process.env.CHROME_BIN, process.env.CHROMIUM_BIN,
 ].find(p => p && existsSync(p));
 if (!chrome) throw Error('Set CHROME_BIN to a Chrome or Chromium executable');
 const base = '/' + randomUUID() + '/';
+const MIME = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif'};
+const plan = JSON.parse(await readFile(clock, 'utf8'));
+const assetNames = [];
 const files = new Map([
   ['', ['text/html', '<!doctype html><meta charset="utf-8"><script type=module src="draw.js"></script>']],
   ['draw.js', ['text/javascript', await readFile(new URL('./learning-draw.mjs', import.meta.url))]],
   ['stage.mjs', ['text/javascript', await readFile(new URL('./learning-stage.mjs', import.meta.url))]],
   ['toon.mjs', ['text/javascript', await readFile(new URL('./learning-toon.mjs', import.meta.url))]],
-  ['clock', ['application/json', await readFile(clock)]],
   ['scene.mjs', ['text/javascript', await readFile(scene)]],
 ]);
+if (assetsDir) {
+  for (const name of (await readdir(assetsDir)).sort()) {
+    if (name.startsWith('.')) continue;
+    const type = MIME[extname(name).toLowerCase()];
+    if (!type) continue;
+    const full = join(assetsDir, name);
+    const info = await stat(full);
+    if (!info.isFile() || info.size > 20 * 1024 * 1024) continue;
+    files.set('assets/' + name, [type, await readFile(full)]);
+    assetNames.push(name);
+  }
+}
+plan.assets = assetNames;
+files.set('clock', ['application/json', Buffer.from(JSON.stringify(plan))]);
 for (const file of ['three.module.js','three.core.js']) {
   files.set(file, ['text/javascript', await readFile(new URL('./node_modules/three/build/'+file, import.meta.url))]);
 }
-const plan = JSON.parse(files.get('clock')[1]);
 const total = plan.only?.length ?? plan.frames;
 let browser, timer, done, fail, origin, count = 0;
 const finished = new Promise((resolve,reject) => { done=resolve; fail=reject; });
@@ -36,11 +51,11 @@ function reset() {
   timer = setTimeout(() => fail(Error('No frame received for 60s at frame '+count)), 60000);
 }
 const server = createServer(async (req,res) => {
-  const key = req.url.slice(base.length);
+  const key = decodeURIComponent(req.url.slice(base.length));
   if (req.headers.host !== origin.host || !req.url.startsWith(base)) return res.writeHead(404).end();
   if (req.method === 'GET' && files.has(key)) {
     const [type, body] = files.get(key);
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; connect-src 'self'; img-src data: blob:");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:");
     return res.writeHead(200,{'Content-Type':type}).end(body);
   }
   if (req.method !== 'POST' || req.headers.origin !== origin.origin ||
