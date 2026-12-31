@@ -12,7 +12,7 @@ import subprocess
 
 from .master import verify_master_provenance
 from .picture import verify_picture
-from .system import load_song_manifest, probe, sha256, slugify, utc_now
+from .system import aac_encoder, load_song_manifest, probe, sha256, slugify, utc_now
 
 
 YOUTUBE_SCHEMA = "eprs.youtube/v1"
@@ -271,6 +271,7 @@ def _render_picture_youtube(
     reference_audio = destination_dir / f".{recipe_id[:10]}-{title_slug}.reference.m4a"
     if temporary.exists() or reference_audio.exists() or sidecar_temporary.exists():
         raise FileExistsError(f"Incomplete YouTube picture assembly exists: {temporary}")
+    audio_encoder = aac_encoder(ffmpeg)
     command = [
         ffmpeg,
         "-nostdin", "-v", "error", "-n",
@@ -282,7 +283,7 @@ def _render_picture_youtube(
         "-colorspace", "bt709",
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
-        "-c:a", "aac",
+        "-c:a", audio_encoder,
         "-b:a", "320k",
         "-ar", "48000",
         "-ac", "2",
@@ -306,7 +307,7 @@ def _render_picture_youtube(
         "-i", str(master),
         "-map", "0:a:0",
         "-vn",
-        "-c:a", "aac",
+        "-c:a", audio_encoder,
         "-b:a", "320k",
         "-ar", "48000",
         "-ac", "2",
@@ -586,7 +587,7 @@ def render_youtube(spec: str | Path, song: str | Path) -> tuple[Path, Path]:
         "-b:v", "8M",
         "-maxrate", "8M",
         "-bufsize", "16M",
-        "-c:a", "aac",
+        "-c:a", aac_encoder(ffmpeg),
         "-b:a", "320k",
         "-ar", "48000",
         "-ac", "2",

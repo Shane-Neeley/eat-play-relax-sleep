@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .system import sha256, utc_now
+from .system import aac_encoder, sha256, utc_now
 
 
 CHATCUT_HANDOFF_SCHEMA = "eprs.chatcut-handoff/v1"
@@ -192,7 +192,7 @@ def prepare_chatcut_handoff(
         f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
         f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+        "-pix_fmt", "yuv420p", "-c:a", aac_encoder(ffmpeg), "-b:a", "160k", "-ar", "48000",
         "-movflags", "+faststart", "-shortest", str(preview),
     ])
     _run(command)
@@ -202,7 +202,7 @@ def prepare_chatcut_handoff(
         guide_audio = assets_dir / "guide-audio.m4a"
         _run([
             ffmpeg, "-y", "-v", "error", "-i", str(audio_path), "-t", str(seconds),
-            "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
+            "-ac", "2", "-ar", "48000", "-c:a", aac_encoder(ffmpeg), "-b:a", "192k",
             str(guide_audio),
         ])
 

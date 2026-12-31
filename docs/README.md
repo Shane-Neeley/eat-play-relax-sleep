@@ -70,7 +70,7 @@ only when that route is relevant.
   arrangement around a preserved performance.
 - [Rhythm and musical observations](RHYTHM.md) and
   [groove development](GROOVE.md) — evidence before grid decisions.
-- [Lyrics](LYRICS.md), [vocals](VOCALS.md), and [processing](PROCESSING.md) —
+- [Lyrics](LYRICS.md), [vocals](VOCALS.md), [catchier hooks](CATCHY_VOCALS.md), and [processing](PROCESSING.md) —
   source-bound writing and reversible sound work.
 - [iNaturalist media](ANIMAL_SOUND_AI_2026.md) — attributed organism sound and
   photo references with release boundaries.

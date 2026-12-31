@@ -191,6 +191,30 @@ class YouTubeDeliveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inside the song masters"):
                 render_youtube(spec, song)
 
+    def test_aac_encoder_prefers_aac_at_and_falls_back_cleanly(self):
+        from eprs.system import aac_encoder
+
+        aac_encoder.cache_clear()
+        try:
+            with patch(
+                "eprs.system.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    ["ffmpeg"], 0, stdout=" A....D aac  AAC\n A..... aac_at  AudioToolbox\n", stderr=""
+                ),
+            ):
+                self.assertEqual(aac_encoder("ffmpeg-macos"), "aac_at")
+            with patch(
+                "eprs.system.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    ["ffmpeg"], 0, stdout=" A....D aac  AAC\n", stderr=""
+                ),
+            ):
+                self.assertEqual(aac_encoder("ffmpeg-linux"), "aac")
+            with patch("eprs.system.subprocess.run", side_effect=OSError("missing")):
+                self.assertEqual(aac_encoder("ffmpeg-missing"), "aac")
+        finally:
+            aac_encoder.cache_clear()
+
 
 if __name__ == "__main__":
     unittest.main()

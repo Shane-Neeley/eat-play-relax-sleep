@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import importlib.util
 import json
@@ -666,6 +667,24 @@ def probe(path: Path) -> dict:
     if completed.returncode:
         return {"error": completed.stderr.strip()}
     return json.loads(completed.stdout)
+
+
+@functools.lru_cache(maxsize=8)
+def aac_encoder(ffmpeg: str = "ffmpeg") -> str:
+    """Prefer Apple AudioToolbox AAC when this FFmpeg has it, otherwise use native AAC."""
+    try:
+        completed = subprocess.run(
+            [ffmpeg, "-nostdin", "-hide_banner", "-encoders"],
+            timeout=10,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "aac"
+    if re.search(r"^\s*A\S+\s+aac_at\b", completed.stdout, re.MULTILINE):
+        return "aac_at"
+    return "aac"
 
 
 def ingest(

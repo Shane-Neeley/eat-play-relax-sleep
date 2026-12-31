@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from .system import probe, sha256, utc_now
+from .system import aac_encoder, probe, sha256, utc_now
 from .visuals import VGPU_MOTIFS, validate_spec, write_renderer_props
 
 
@@ -484,7 +484,7 @@ def render_vgpu(
                     "-g",
                     "15",
                     "-c:a",
-                    "aac",
+                    aac_encoder(ffmpeg),
                     "-b:a",
                     "320k",
                     "-ar",
