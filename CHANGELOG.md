@@ -3,6 +3,7 @@
 ## Unreleased
 
 - [Make a learning video](docs/LEARNING_VIDEOS.md) by letting the obvious idea fail on screen. Try a 3D metal detector, turbo or chestnut with timed captions, music and sound effects. Bring your own narrator.
+- Put a little 3D person in a learning video. They hold props, react to the words as they're spoken and take the fall when something bursts. Preview a scene as a contact sheet, let your spoken takes set the timing and duck the music under the voice. Swap the narrator and the chestnut still bursts on the word.
 
 - Portland and the Oregon coast still come first. Each day the wildlife radar also looks for story ideas in one of 49 biodiversity hotspots. The field scout checks the same area for jumps in reports and unusual flowering.
 

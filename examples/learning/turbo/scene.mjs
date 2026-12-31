@@ -1,6 +1,8 @@
 /** A studio turntable and a functional cutaway. Distances are diagram units.
  * The two rotors share an axle. The outer plumbing is spread to show flow.
+ * Sam logs miles on that axle: footfalls come from the shaft's own angle.
  */
+import {person, POSES, blend, framing} from './stage.mjs';
 export function create(T, renderer, plan) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(35.489, 9 / 16, .1, 100);
@@ -158,21 +160,28 @@ export function create(T, renderer, plan) {
   pipe(bypass,[[inlet,3.21,0],[-3.52,3.21,0],[-4,2.86,0],[-4,-1.55,0],[-3.54,-1.95,0],[inlet,-1.95,0]],gold,true);
   box(cut,steel,.15,4.35,0,5.32,.71,.84);
   box(cut,dark,.15,4.35,.43,5,.58,.035);
-  text(cut,.15,4.35,.48,3,.55,'ENGINE');
+  // Depth-tested, so Sam can pass in front of the block.
+  text(cut,.15,4.25,1.3,3,.55,'ENGINE').material.depthTest=true;
   text(cut,inlet,3.72,.46,2.6,.46,'EXHAUST','#ff966a');
   text(cut,outlet,3.72,.46,3.45,.46,'BOOSTED AIR','#8df2ff');
-  text(cut,inlet,-3.12,.5,2.9,.48,'TAILPIPE');
-  text(cut,outlet,-3.12,.5,2.9,.48,'FRESH AIR');
+  const ends=[text(cut,inlet,-3.12,.5,2.9,.48,'TAILPIPE'),
+    text(cut,outlet,-3.12,.5,2.9,.48,'FRESH AIR')];
   text(bypass,-3.36,2.56,.72,2.69,.44,'WASTEGATE','#ffde61');
   const valve=group(bypass,-4,axis,0);
   cylinder(valve,yellow,0,0,0,.38,.092,'y');
   ring(bypass,yellow,-4,axis,0,.5,.035);
   cylinder(bypass,steel,-4,axis,0,.075,.92);
+  // The boost line that pushes the gate open. It runs behind the rotors.
+  const hose=new T.CatmullRomCurve3([[outlet,2.5,-.3],[1.7,2.16,-1.3],[-1.2,2.12,-1.35],
+    [-2.75,1.9,-.8],[-3.2,1.15,0],[-3.96,axis,.1]].map(v=>new T.Vector3(...v)));
+  const signal=new T.MeshBasicMaterial({color:cold,transparent:true});
+  mesh(bypass,new T.TubeGeometry(hose,60,.062,8,false),signal);
+  const pulses=Array.from({length:9},(_,i)=>({u:i/9,obj:mesh(bypass,new T.SphereGeometry(.135,12,8),white)}));
   const spindle=group(cut,0,axis,0);
   cylinder(spindle,steel,.25,0,0,.183,4.9,"x");
   for(const x of [-.25,.73]) cylinder(spindle,yellow,x,0,0,.27,.12,"x");
   const labels=[text(cut,inlet,-.93,1,2.45,.46,'TURBINE','#ff966a'),
-    text(cut,.25,1.33,.34,1.9,.38,'SHAFT'),
+    text(cut,.25,.02,.5,1.9,.4,'SHAFT'),
     text(cut,outlet,-.93,1,3.68,.46,'COMPRESSOR','#8df2ff')];
   // Sweep a curved blade surface from the narrow hub to the tip of each impeller.
   for(const [x,side,color] of [[inlet,-1,hot],[outlet,1,cold]]) {
@@ -181,7 +190,7 @@ export function create(T, renderer, plan) {
     fin.side=T.DoubleSide;
     const verts=[],faces=[];
     for(let i=0;i<=10;i++) for(let j=0;j<=7;j++) {
-      const f=i/10, r=.21+.91*f, u=j/7, a=.86*f-.36*u;
+      const f=i/10, r=.21+.91*f, u=j/7, a=-side*(.36*u-.86*f);
       verts.push(side*(u*(1.35-.78*f*f)-.52),r*Math.cos(a),r*Math.sin(a));
       const k=i*8+j;
       if(i*j) faces.push(k-9,k-8,k,k-9,k,k-1);
@@ -196,12 +205,151 @@ export function create(T, renderer, plan) {
     for(const dx of [-.66,.2]) ring(cut,steel,x+side*dx,axis,0,1.22,.062).rotation.y=Math.PI/2;
   }
   const up=new T.Vector3(0,1,0);
+  const actor=group(scene), sam=person(T,{shirt:0xff8a2b,trousers:0x35598c});
+  actor.add(sam.root);
+  actor.scale.setScalar(2.3);
+  const words=plan.beats.map(({caption,starts,seconds})=>{
+    const n=caption.split(' ').length;
+    return i=>starts?starts[i]:seconds*i/n;
+  });
+  // Integrate the boost-driven speed analytically. The frame is independent
+  // of the previous call, even when a renderer seeks or parallelizes shots.
+  function ramp(u,start,width) {
+    const x=Math.max(0,Math.min(1,(u-start)/width));
+    return width*x*x*x*(1-x/2)+Math.max(0,u-start-width);
+  }
+  function shaftAngle(step,progress,time) {
+    let spin=0;
+    for(let i=0;i<=step;i++){
+      const u=i===step?progress:1;
+      const pressure=[.13*u,.13*u+.07*ramp(u,0,1),.2*u+.73*ramp(u,.3,.62),
+        .93*u-.73*ramp(u,0,.27),.2*u+.52*ramp(u,.09,.36)-.12*ramp(u,.55,.25),.6*u][i];
+      spin+=plan.beats[i].seconds*pressure;
+    }
+    return time*.5+spin*6;
+  }
+  const HIPS={left:[.15,.44,.05],right:[-.15,.44,.05]};
+  // Everything Sam does on the axle. Panic follows the needle, cadence the shaft.
+  function run(angle,boost) {
+    const phase=angle*3.5, panic=smooth((boost-.52)/.3);
+    const foot=q=>[Math.max(0,Math.sin(q))*(.05+.13*boost),.075*Math.cos(q)];
+    const [ly,lz]=foot(phase), [ry,rz]=foot(phase+Math.PI);
+    const swing=.13*Math.cos(phase);
+    const jog={left:[.2,.55,.12-swing],right:[-.2,.55,.12+swing]};
+    const mill=(side,q)=>[side*(.26+.05*Math.cos(q)),.74+.33*Math.cos(q),.05+.3*Math.sin(q)];
+    const flail={left:mill(1,phase*.7),right:mill(-1,phase*.7+2.4)};
+    return {...blend(jog,flail,panic),leftFoot:[.075,ly,lz],rightFoot:[-.075,ry,rz],
+      raise:.012*Math.abs(Math.sin(phase)),lean:-.12*panic,tilt:.1*panic*Math.sin(phase*.35),
+      brow:panic*1.1-.1,mouth:.25-1.1*panic};
+  }
+  function act(step,s,time,angle,boost) {
+    const w=words[step], go=(at,d=.22)=>smooth((s-at)/d);
+    const onShaft=cut.localToWorld(new T.Vector3(.25,axis+.19,.02));
+    const spot=onShaft.clone();
+    let v=run(angle,boost), roll=0;
+    if(step===0) {
+      // Waits by the car, shrugs at the question, then hops into the diagram.
+      const leap=Math.max(0,Math.min(1,(s-4.85)/.7));
+      const from=new T.Vector3(-3.1,-.56,2.75);
+      const to=new T.Vector3(.25,axis+.19,.02);
+      spot.lerpVectors(from,to,smooth(leap));
+      spot.y+=2.1*Math.sin(Math.PI*leap);
+      spot.z+=4*Math.sin(Math.PI*leap);
+      const wait={...POSES.rest,look:[.75,-.12],turn:.35,raise:.006*Math.sin(time*3)};
+      v=blend(wait,{...POSES.shrug,look:[0,0]},go(w(10)));
+      const air=smooth(leap/.15)*(1-smooth((leap-.85)/.15));
+      v=blend(v,{...POSES.cheer,mouth:.4,leftFoot:[.12,.16,.05],rightFoot:[-.12,.09,-.05]},air);
+      v.squat=.55*go(4.62,.18)*(1-smooth(leap/.12));
+    } else if(step===1) {
+      // Hands on hips, shaking no. The feet are already busy.
+      const hips=1-go(w(12)-.1,.4);
+      v=blend(v,{...v,...HIPS,brow:-.8,mouth:-.5},hips);
+      const no=go(w(0)-.1,.1)*(1-go(w(1),.2));
+      const mine=go(w(7),.2)*(1-go(w(11)+.4,.3));
+      v.look=[.75*no*Math.sin((s-w(0))*17),0];
+      v.right=v.right.map((q,i)=>q+([-.02,.62,.17][i]-q)*mine);
+      const left=go(w(12),.3)*(1-go(w(18),.35)), right=go(w(18)+.2,.35);
+      v.look[0]+=-.9*left+.9*right*(1-go(w(26),.3));
+      v.look[1]+=.3*(left+right*(1-go(w(26),.3)));
+    } else if(step===2) {
+      const at=w(13)+.1, f=Math.max(0,s-at);
+      v.look=[.75*go(w(6)),-.5*go(w(6))];
+      spot.y+=13*f+4*f*f;
+      spot.z+=5*smooth(f/.2);
+      roll=-9*f;
+      if(f>0) v=blend(v,{...POSES.cheer,brow:1,mouth:-1,look:[0,0],leftFoot:[.17,.06,.08],rightFoot:[-.17,.1,-.06]},f/.12);
+      actor.visible=f<1.2;
+    } else if(step===3) {
+      const land=w(4)+.05, f=Math.max(0,land-s);
+      spot.y+=13*f+10*f*f;
+      spot.z+=5*smooth(f/.25);
+      roll=5*f;
+      const dazed=go(land,.05)*(1-go(land+1.6,.7)), q=(s-land)*7;
+      if(f>0) v=blend(v,{...POSES.cheer,brow:1,mouth:-1,look:[0,.6],leftFoot:[.17,.06,.08],rightFoot:[-.17,.1,-.06]},1);
+      v=blend(v,{...v,left:[.3,.6,.1],right:[-.3,.6,.1],brow:-.4,mouth:0},dazed);
+      v.look=f>0?[0,.6]:[.7*Math.sin(q)*dazed-.9*(1-dazed),.45*Math.cos(q)*dazed];
+      v.tilt=.16*Math.sin(q*.7)*dazed;
+      v.squat=.95*go(land,.04)*(1-go(land+.1,.4));
+      actor.visible=f<.9;
+    } else if(step===4) {
+      const calm=go(w(8),.5);
+      v.look=[.7*(1-calm)-.85*calm*(1-go(w(12),.3))+.75*go(w(13),.3),-.45+.45*calm*(1-go(w(13),.3))];
+      v.look[0]=Math.max(-1,Math.min(1,v.look[0]));
+    } else {
+      // Same steady run. Only the face relaxes.
+      const stop=go(w(6)-.05,.25);
+      v.mouth+=(1-v.mouth)*stop;v.brow=.4*stop;
+      v.look=[.5*(1-stop),-.25*(1-stop)+.35*go(w(7)+.25,.12)*(1-go(w(7)+.5,.2))];
+    }
+    // Tumble about the middle of the body.
+    actor.position.copy(spot);
+    actor.position.y+=1.15;
+    actor.rotation.z=roll;
+    sam.pose({...v,x:0,y:-.5,z:0},time);
+  }
+  // Shot list in set coordinates. Close shots lift the subject above captions.
+  const wide=[0,0,0,1];
+  function view(step,s) {
+    const w=words[step];
+    const on=(x,y,zoom)=>{
+      const q=cut.localToWorld(new T.Vector3(x,y,0));
+      return [q.x,q.y-2/zoom,0,zoom];
+    };
+    const list=[
+      [[0,...wide]],
+      [[0,...wide],[.05,...on(.25,2.1,1.6),.4],[w(12)-.2,...on(.1,1,1.42),.5],
+        [w(17),...on(.25,.9,1.42),.5],[w(20),...on(.4,1,1.42),.5],[w(24),...wide,.8]],
+      [[0,...wide],[w(6)-.1,...on(-.1,1.7,1.6),.6],[w(10)-.25,...wide,.5]],
+      [[0,...wide],[w(5)+.1,...on(-3.6,1.1,1.9),.55],[plan.beats[3].seconds-.65,...wide,.6]],
+      [[0,...wide]],
+      [[0,...wide],[w(6)-.2,...on(-.35,1.9,1.24),.45]],
+    ][step];
+    const [x,y,,zoom]=framing(list,s);
+    camera.position.set(x,y,30);
+    camera.zoom=zoom;
+    camera.updateProjectionMatrix();
+    // Clear half-cropped scenery out of the close shots.
+    const near=smooth((zoom-1.02)/.4);
+    car.position.y+=8*near;
+    gauge.position.y+=8*near;
+    ends.forEach(m=>m.material.opacity=1-smooth((zoom-1.02)/.15));
+  }
   return function draw(step,progress,time) {
-    const zoom=step===0?smooth((progress-.79)/.21):1;
+    const s=progress*plan.beats[step].seconds;
+    const zoom=step===0?smooth((s-4.75)/.8):1;
     const climb=[0,0,smooth(progress/.3),1-smooth(progress/.3),smooth(progress/.3),1][step];
-    const boost=[.13,.13+.07*smooth(progress),.2+.73*smooth((progress-.09)/.68),
-      .93-.73*smooth(progress/.27),.2+.45*smooth((progress-.09)/.42)-.05*smooth((progress-.61)/.27),.6][step];
-    const gate=step===4?smooth((progress-.34)/.24):step===5?1:0;
+    const boost=[.13,.13+.07*smooth(progress),.2+.73*smooth((progress-.3)/.62),
+      .93-.73*smooth(progress/.27),.2+.52*smooth((progress-.09)/.36)-.12*smooth((progress-.55)/.25),.6][step];
+    const gate=step===4?smooth((progress-.29)/.2):step===5?1:0;
+    const push=smooth((boost-.18)/.35);
+    signal.opacity=.3+.7*push;
+    for(const {u,obj} of pulses) {
+      obj.position.copy(hose.getPointAt((u+time*.45)%1));
+      obj.visible=push>.05;
+      obj.scale.setScalar(.35+.75*push);
+    }
+    const angle=shaftAngle(step,progress,time);
+    actor.visible=true;
     car.scale.setScalar(1-.39*zoom);
     car.position.set(-1.87*zoom,.16+5.66*zoom,0);
     car.rotation.set(.255+.049*zoom,-.91+.53*smooth(time/4.2)+.055*Math.sin(time),.16*climb,'ZXY');
@@ -219,26 +367,16 @@ export function create(T, renderer, plan) {
     bypass.visible=step>=4 || (step===3 && progress>.22);
     valve.rotation.z=gate*1.35;
     labels.forEach((l,i)=>l.visible=step+progress>[1.42,1.56,1.68][i]);
-    // Integrate the boost-driven speed analytically. The frame is independent
-    // of the previous call, even when a renderer seeks or parallelizes shots.
-    function ramp(u,start,width) {
-      const x=Math.max(0,Math.min(1,(u-start)/width));
-      return width*x*x*x*(1-x/2)+Math.max(0,u-start-width);
-    }
-    let spin=0;
-    for(let i=0;i<=step;i++){
-      const u=i===step?progress:1;
-      const pressure=[.13*u,.13*u+.07*ramp(u,0,1),.2*u+.73*ramp(u,.09,.68),
-        .93*u-.73*ramp(u,0,.27),.2*u+.45*ramp(u,.09,.42)-.05*ramp(u,.61,.27),.6*u][i];
-      spin+=plan.beats[i].seconds*pressure;
-    }
-    spindle.rotation.x=time*1.3+spin*3.5;
+    spindle.rotation.x=-angle;
     for(const {curve,obj,u,branch} of flow) {
       const at=(u+time*.37)%1;
       obj.visible=!branch || gate>at;
       obj.position.copy(curve.getPointAt(at));
       obj.quaternion.setFromUnitVectors(up,curve.getTangentAt(at));
     }
+    cut.updateWorldMatrix(true,false);
+    act(step,s,time,angle,boost);
+    view(step,s);
     renderer.render(scene,camera);
   };
 }

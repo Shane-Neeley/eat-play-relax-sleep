@@ -9,6 +9,16 @@ import numpy as np
 
 RATE = 48000
 TAU = 2 * np.pi
+# Words the chestnut effects are pinned to, with the second each was said in the
+# read they were placed against. Same table as BLOCKING in chestnut/scene.mjs.
+CHESTNUT = [
+    (4.5, [("peeling", 2.96)]),
+    (5.7667, [("whole", 1.52), ("its", 2.22), ("where", 3.62)]),
+    (7.3, [("steam", 2.713), ("pressure", 3.613), ("burst", 5.833)]),
+    (8.1, [("rewind", 0.753), ("before", 1.873), ("cut", 3.453), ("thin", 5.333)]),
+    (5.3, [("same", 0.533), ("follow", 1.673), ("now", 2.573)]),
+    (5.3, [("one", 0.433), ("second", 2.273), ("easier", 3.533)]),
+]
 
 
 def write(path, a):
@@ -17,7 +27,9 @@ def write(path, a):
         w.writeframes((np.clip(a, -1, 1) * 32767).astype("<i2").tobytes())
 
 
-def score(topic, lengths, out, voice=None, sketch=False):
+def score(topic, plan, out, voice=None, sketch=False):
+    beats = plan["beats"]
+    lengths = [150] if sketch else [round(b["seconds"] * 30) for b in beats]
     out.mkdir(parents=True, exist_ok=False)
     starts = np.cumsum([0, *lengths]) / 30
     size = sum(lengths) * 1600
@@ -29,6 +41,21 @@ def score(topic, lengths, out, voice=None, sketch=False):
         i = round(at * RATE)
         if i < size:
             track[i : i + len(a)] += a[: size - i]
+
+    def said(step, word, nth=0):
+        """Film time of a spoken word, so a new take carries its cues along."""
+        beat = beats[step]
+        words = ["".join(filter(str.isalnum, w.lower())) for w in beat["caption"].split()]
+        i = [j for j, w in enumerate(words) if w == word][nth]
+        at = beat["starts"][i] if "starts" in beat else beat["seconds"] * i / len(words)
+        return starts[step] + at
+
+    def cue(step, at):
+        length, marks = CHESTNUT[step]
+        spoken = [said(step, word) - starts[step] for word, _ in marks]
+        return starts[step] + np.interp(
+            at, [0, *(t for _, t in marks), length], [0, *spoken, lengths[step] / 30]
+        )
 
     def times(d):
         return np.arange(round(d * RATE)) / RATE
@@ -74,6 +101,16 @@ def score(topic, lengths, out, voice=None, sketch=False):
             * np.exp(-39 * t),
         )
 
+    def thump(at, gain=0.24):
+        t = times(0.3)
+        low = np.sin(TAU * (52 * t - 1.6 * np.exp(-30 * t))) * np.exp(-15 * t)
+        # A phone can't play 52 Hz, so the knock on top has to sell the landing.
+        knock = np.sin(TAU * (190 * t - 0.9 * np.exp(-60 * t))) * np.exp(-34 * t)
+        add(fx, at, gain * (low + 0.7 * knock))
+
+    def boing(at, up=True, d=0.3, gain=0.045):
+        sweep(at, d, *((210, 640) if up else (900, 260)), gain)
+
     def pocket(at, root, beat):
         for count, interval in [(0, 0), (0.75, 12), (1.5, 7), (2.5, 10), (3.25, 7)]:
             note(at + beat * count, root + interval, 0.08, 0.65 * beat)
@@ -103,17 +140,28 @@ def score(topic, lengths, out, voice=None, sketch=False):
         pocket(2.4, 38, 0.55)
     elif topic == "chestnut":
         mallets(0.06, 57, 0.36)
-        mallets(starts[1] + 2.34, 52, 0.32)
-        pop = starts[2] + 0.80 * lengths[2] / 30
+        mallets(cue(1, 2.34), 52, 0.32)
+        pop = cue(2, 5.84)
         hiss(pop - 2.1, 2.1, 0.011)
-        sweep(pop - 0.03, 0.115, 520, 74, 0.21)
+        sweep(pop - 0.03, 0.16, 620, 70, 0.3)
+        thump(pop, 0.34)
         for i in range(4):
             click(pop + i**2 * 0.028, 880 + 390 * i)
-        sweep(starts[3] + 0.06, 0.36, 260, 615)
-        hiss(starts[3] + 0.4 * lengths[3] / 30, 0.22, 0.031)
-        hiss(starts[4] + 1.21, 3.4, 0.009)
-        mallets(starts[4] + 2.8, 57, 0.32)
-        click(starts[5] + 0.42 * lengths[5] / 30, 1070)
+        # Knocked flat, a last chip lands, then the fall runs backwards.
+        thump(cue(2, 6.61))
+        click(cue(2, 6.89), 1500)
+        sweep(cue(3, 0.753) - 0.62, 0.7, 180, 760, 0.05)
+        hiss(cue(3, 3.22), 1.5, 0.02)
+        hiss(cue(3, 5.19), 1.0, 0.02)
+        hiss(cue(4, 1.21), 3.0, 0.009)
+        mallets(cue(4, 4.4), 57, 0.32)
+        # The same tug, before and after the second slit.
+        boing(cue(5, 0.93))
+        for i in range(3):
+            sweep(cue(5, 1.38 + 0.21 * i), 0.15, 118 + 9 * i, 134 + 9 * i, 0.06)
+        hiss(cue(5, 2.19), 0.42, 0.03)
+        sweep(cue(5, 3.42), 1.0, 190, 520, 0.05)
+        click(cue(5, 3.42), 1070)
         mallets(starts[-1] - 1.85, 62, 0.29)
         note(starts[-1] - 0.87, 50, 0.086, 0.82)
     elif topic == "turbo":
@@ -122,40 +170,53 @@ def score(topic, lengths, out, voice=None, sketch=False):
         pocket(starts[1] + 0.38, 40, 0.54)
         pocket(starts[1] + 2.54, 45, 0.54)
         sweep(starts[1] + 4, 5.8, 150, 572, 0.023)
-        sweep(starts[2] + 0.12, 4, 94, 810, 0.037)
+        boing(starts[1] - 0.75, d=0.45)
+        thump(starts[1] - 0.05, 0.16)
+        sweep(starts[2] + 2, 4.13, 94, 810, 0.037)
         for i in range(3):
-            click(starts[2] + 4.03 + i * 0.076, 615)
-        click(starts[3] + 1.31, 1240)
-        sweep(starts[4], 2.98, 104, 494, 0.034)
-        click(starts[4] + 2.76, 1170)
-        hiss(starts[4] + 2.73, 0.7, 0.016)
+            click(starts[2] + 4.58 + i * 0.076, 615)
+        # Off the shaft, a pause for thought, and back.
+        sweep(starts[2] + 4.87, 0.55, 380, 1500, 0.05)
+        sweep(starts[3] + 0.52, 0.66, 1300, 320, 0.045)
+        thump(starts[3] + 1.2)
+        click(said(3, "wastegate"), 1240)
+        sweep(starts[4] + 0.64, 2.56, 104, 494, 0.034)
+        click(starts[4] + 2.06, 1170)
+        hiss(starts[4] + 2.06, 1.4, 0.016)
         pocket(starts[4] + 4.49, 40, 0.54)
         note(starts[-1] - 1.17, 40, 0.11, 0.9)
         note(starts[-1] - 0.96, 59, 0.07, 0.78)
     elif topic == "metal":
         for i, k in enumerate([57, 64, 69]):
             note(2.32 + 0.22 * i, k, 0.063, 1.25)
-        for i in range(3):
-            click(starts[1] + 0.72 + 1.5 * i, 135)
+        for at in (said(1, "missed"), said(1, "missed", 1), said(1, "technically") - 0.08):
+            click(at, 135)
+        note(said(1, "dirt") + 0.34, 45, 0.09, 0.5, True)
         click(starts[2] + 1.88, 1830)
         for i in range(3):
-            sweep(starts[3] + 7.6 + 0.17 * i, 0.16, 164, 167, 0.066)
+            sweep(said(3, "buzz") + 0.17 * i, 0.16, 164, 167, 0.066)
+        for i in range(7):
+            sweep(said(3, "springs") + 0.15 + 0.13 * i, 0.12, 158 + 9 * i, 162 + 9 * i, 0.06)
         for at in [
-            starts[4] + 4.6,
-            starts[5] + 1.6,
-            starts[6] + 4.4,
+            said(4, "now"),
+            said(5, "nail"),
+            said(6, "apart"),
             starts[7] + 1.04,
             starts[7] + 3.02,
         ]:
             sweep(at, 0.21, 792, 827, 0.069)
-        hiss(starts[5] + 2.1, 2.75, 0.007)
+        hiss(said(5, "even"), 2.75, 0.007)
         pocket(starts[6] + 0.15, 45, 0.47)
         for i, k in enumerate([45, 52, 59, 64, 69, 73, 76]):
             note(starts[8] + i * 0.39, k, 0.045, 2.7)
-        click(starts[9] + 0.78, 243)
+        hiss(said(8, "one") - 0.12, 0.45, 0.02)
+        for i in range(3):
+            click(starts[9] + 0.52 + 0.7 * i, 243)
         for i, k in enumerate([57, 64, 69, 73, 76, 81]):
-            note(starts[-1] - 2.11 + i * 0.18, k, 0.074, 1.18)
-        note(starts[-1] - 1.26, 45, 0.1, 1.18)
+            note(said(9, "congratulations") + i * 0.13, k, 0.074, 1.18)
+        note(said(9, "congratulations") + 0.8, 45, 0.1, 1.18)
+        # The camera finds the ring. One small, unhurried ting.
+        note(said(9, "space") + 1.75, 93, 0.05, 1.3)
     else:
         raise ValueError("Choose a learning example")
     mix = music + fx
@@ -184,7 +245,4 @@ if __name__ == "__main__":
     parser.add_argument("--sketch", action="store_true")
     args = parser.parse_args()
     plan = json.loads((Path(__file__).parent / args.topic / "plan.json").read_text())
-    lengths = (
-        [150] if args.sketch else [round(b["seconds"] * 30) for b in plan["beats"]]
-    )
-    score(args.topic, lengths, args.out, args.voice, args.sketch)
+    score(args.topic, plan, args.out, args.voice, args.sketch)

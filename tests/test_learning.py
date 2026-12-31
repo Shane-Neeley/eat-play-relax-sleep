@@ -51,6 +51,29 @@ class LearningTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             clock(self.plan)
 
+    def test_open_shape_still_needs_a_surprise(self):
+        beats = self.plan["beats"][:3]
+        self.plan.update(shape="open", beats=beats)
+        for middle, valid in (("turn", True), ("failure", True), ("look", False)):
+            for beat, role in zip(beats, ("hook", middle, "landing"), strict=True):
+                beat["role"] = role
+            with self.subTest(middle=middle):
+                if valid:
+                    self.assertEqual(len(clock(self.plan)["beat_frames"]), 3)
+                else:
+                    with self.assertRaisesRegex(ValueError, "failure or turn"):
+                        clock(self.plan)
+        self.plan["shape"] = "spiral"
+        with self.assertRaisesRegex(ValueError, "shape must be"):
+            clock(self.plan)
+
+    def test_fit_and_mix_are_reachable_from_the_cli(self):
+        fit = parser().parse_args(["learning", "fit", "p.json", "--takes", "t", "--out", "o"])
+        mix = parser().parse_args(["learning", "mix", "--voice", "v", "--bed", "b", "--out", "o"])
+        self.assertEqual(
+            [command_path(a) for a in (fit, mix)], ["learning fit", "learning mix"]
+        )
+
     def test_check_offline_estimates_and_bad_alignment(self):
         result = parser().parse_args(["learning", "check", str(self.path)])
         self.assertFalse(should_record_command(command_path(result)))
@@ -76,6 +99,7 @@ class LearningTests(unittest.TestCase):
             root = Path(folder)
             for beat in self.plan["beats"]:
                 beat.pop("starts")
+                beat.pop("phrases", None)
                 beat.update(caption="Watch", seconds=0.1)
             plan = root / "test.json"
             plan.write_text(json.dumps(self.plan))

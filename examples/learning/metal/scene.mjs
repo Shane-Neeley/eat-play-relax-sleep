@@ -1,4 +1,6 @@
 // A tabletop slice of pasture. Distances, field lines and waveforms are schematic.
+// The searcher never learns what the viewer can see: the ring stays put.
+import {person, POSES, blend, doubleTake, framing, cues} from './stage.mjs';
 export function create(T, renderer, plan) {
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-5, 5, 80/9, -80/9, .1, 80);
@@ -62,7 +64,7 @@ export function create(T, renderer, plan) {
   put(scene,new T.DirectionalLight(0xa7edff,2.6),4,4,-4);
 
   const labels=[
-    'A lost ring','The probe','The magnet','Induction balance','The search coil',
+    'A lost ring','The probe','The magnet','The metal detector','The search coil',
     'Mixed signals','Multiple frequencies','Gold or aluminum?','NASA EMIT','What did we find?', 'Iron meteorite'
   ].map((title,i)=>{
     const map=texture(1080,230,(ctx,w)=>{
@@ -172,6 +174,37 @@ export function create(T, renderer, plan) {
   tab.rotation.z=-.41;
   const hole=rod(land,0x381f23,-1.32,.01,.77,.81,.045);
 
+  // Beads circle the band to show the induced current. Direction is schematic.
+  const current=Array.from({length:9},()=>box(ring,mint,0,0,.13,.075,.075,.075,rock));
+  const sam=person(T,{shirt:orange});
+  land.add(sam.root);
+  sam.root.scale.setScalar(3.3);
+  // A sprung iron bed. The patient keeps very still and watches the coil.
+  const bed=group(land,-.45,0,.35), coils=[];
+  for(const x of [-1.95,1.95]) for(const z of [-.75,.75]) rod(bed,ink,x,.75,z,.07,x<0?2.1:1.5);
+  for(const [x,y] of [[-1.95,1.75],[-1.95,1.4],[1.95,1.45]]) box(bed,ink,x,y,0,.1,.1,1.5);
+  box(bed,ink,0,.38,0,3.9,.1,1.5);
+  box(bed,cream,0,1.12,0,3.8,.3,1.5);
+  box(bed,0xffffff,-1.45,1.33,0,.75,.18,1.1);
+  for(let i=0;i<8;i++) for(let k=0;k<4;k++)
+    coils.push(hoop(bed,steel,-1.61+.46*i,.5+.13*k,.72,.15,.028));
+  box(bed,0x597fb0,.55,1.48,0,2.35,.42,1.25);
+  const cot=group(bed,1.05,1.42,0);
+  cot.rotation.y=pi/2;
+  const lying=group(cot);
+  lying.rotation.x=-pi/2;
+  const patient=person(T,{shirt:cream,skin:0xe0ac8a,hair:0x6b4a35});
+  lying.add(patient.root);
+  patient.root.scale.setScalar(2.75);
+  const clod=group(land);
+  for(const [x,y,z,s] of [[0,0,0,.34],[.2,.1,.05,.2],[-.21,.05,.08,.18]])
+    box(clod,0x724136,x,y,z,s*1.4,s,s,rock);
+  rod(clod,0x619346,.05,.27,0,0,.34,.2,.07);
+  const shovel=group(land);
+  rod(shovel,0xc18549,0,1.25,0,.075,2.1);
+  rod(shovel,ink,0,2.32,0,.1,.55,pi/2);
+  box(shovel,steel,0,-.02,0,.56,.68,.09);
+
   // Flatten the front of an irregular iron, exposing a polished face.
   const iron=group(land);
   const lump=new T.IcosahedronGeometry(1,11);
@@ -234,6 +267,171 @@ export function create(T, renderer, plan) {
   }
   const scan=put(space,new T.Mesh(new T.ConeGeometry(1,1.6,28,1,true),
     new T.MeshBasicMaterial({color:mint,transparent:true,opacity:.28,side:T.DoubleSide})),0,2.44,0);
+  // One EMIT pixel with a person at the same scale: 1.7 of 60 meters.
+  const tile=group(space,0,-1.35,6);
+  tile.rotation.set(.62,-.42,0);
+  const side=5.2;
+  box(tile,0xc79a63,0,-.1,0,side,.2,side);
+  for(let i=0;i<60;i++)box(tile,[0xa87a48,0xdbb27c][i%2],(random()-.5)*4.9,.01,(random()-.5)*4.9,.05+random()*.12,.03,.05+random()*.1,rock);
+  box(tile,0x724136,0,-.45,0,side,.5,side);
+  for(const s of [-1,1]){
+    box(tile,mint,0,.04,s*side/2,side,.06,.06);
+    box(tile,mint,s*side/2,.04,0,.06,.06,side);
+  }
+  const tiny=person(T,{shirt:orange});
+  tile.add(tiny.root);
+  tiny.root.scale.setScalar(side*1.7/60);
+  function sign(text,x,y,size,color){
+    const map=texture(900,130,(ctx,w)=>{
+      ctx.textAlign='center';ctx.fillStyle=color;ctx.font='bold '+size+'px Arial, sans-serif';
+      ctx.strokeStyle='#080b18';ctx.lineWidth=14;ctx.lineJoin='round';
+      ctx.strokeText(text,w/2,92,880);ctx.fillText(text,w/2,92,880);
+    });
+    return put(space,new T.Mesh(new T.PlaneGeometry(900/108,130/108),
+      new T.MeshBasicMaterial({map,transparent:true,depthTest:false})),x,y,10);
+  }
+  const signs=[sign('1 pixel  ≈  60 m, surface only',0,-4.55,62,'#57fff1'),sign('a person',1.02,-.72,46,'#fff2d0')];
+  const pointer=rod(space,cream,.62,-1.02,10,.022,.42,-.9);
+
+  // Sam reacts to the narration's own word times, so a retimed read still lands.
+  function act(step,p,t) {
+    const {seconds}=plan.beats[step], s=p*seconds, said=cues(plan.beats[step]);
+    const go=(word,d=.25)=>ease(s,said(word),said(word)+d);
+    const camera=[.25,-.03], bob=.006*sin(t*3);
+    const hold=(object,...points)=>points.map(q=>sam.reach(object,...q));
+    let v={...POSES.rest,x:-2.35,z:-.35,raise:bob};
+    shovel.visible=step===9;
+    clod.visible=step===1&&s>said('technically');
+    if(step===0){
+      v={...v,...blend(POSES.rest,POSES.shrug,go('where')),x:-2.35,z:-.35,turn:.35*(1-go('where'))};
+      v.look=[.8*(1-go('where')),.75*ease(p,.16,.6)*(1-go('where'))];
+    } else if(step===1){
+      // Rides the probe like a pogo stick, then reports to camera.
+      const top=probe.position.y+3.72, show=go('technically',.3);
+      v={x:probe.position.x,z:.62,y:Math.max(0,top-3.05),squat:Math.max(0,1.15-(top-1.9)*.8)*.8,
+        look:[0,.45*(1-show)],brow:.9*show,mouth:.8*show-.2};
+      sam.pose(v,t);
+      [v.left,v.right]=hold(probe,[.55,3.72,-.1],[-.55,3.72,-.1]);
+      v.right=v.right.map((a,i)=>a+([-.31,.8,.2][i]-a)*show);
+      clod.position.set(sam.root.position.x-1.03,sam.root.position.y+2.95,sam.root.position.z+.62);
+      clod.scale.setScalar(Math.max(.01,show));
+    } else if(step===2){
+      const proud=blend({...POSES.rest,look:[-.7,-.3]},{...POSES.cheer,look:[-.6,-.35]},go('great')*(1-go('pure')));
+      v={...blend(proud,{...POSES.shrug,look:camera},go("won't")),x:2.55,z:-.2,turn:-.3*(1-go("won't"))};
+    } else if(step===3){
+      const start=said('buzz'), jump=ease(s,start,start+.1), oh=ease(s,said('small'),said('small')+.3);
+      // Delighted by the buzz, then slowly works out what is buzzing.
+      const heard=blend({left:[.21,.38,.04],right:[-.17,.9,.06],look:[-.75,-.1],tilt:.2,brow:-.3,mouth:0},
+        {...POSES.cheer,look:[-.9,-.2]},jump);
+      v={...blend(heard,{...POSES.slump,look:[-.6,.75]},oh),x:2.6,z:.1,turn:-.35*(1-oh),
+        y:.75*sin(pi*Math.min(1,Math.max(0,(s-start)/.42)))};
+    } else if(step>=4&&step<=7){
+      const resigned=step===7?go("we'd"):0;
+      v={x:Math.max(-3.3,detector.position.x-2.75),z:1,turn:.45*(1-resigned),
+        look:[.4*(1-resigned),.45*(1-resigned)],brow:step===5?-.6:.3,mouth:step===5?-.4:.3};
+      v.leftFoot=[.09,.05*Math.max(0,sin(3.7*t)),.02];
+      v.rightFoot=[-.09,.05*Math.max(0,-sin(3.7*t)),.02];
+      if(step===7){
+        // Delighted by the ring, then the pull tab says the same thing.
+        const same=doubleTake(s,said('so'));
+        v.brow=1-1.5*same;v.mouth=.9-1.4*same;v.look=[.4*(1-resigned),.6*(1-resigned)];
+        v.lean=.12*resigned;
+      }
+      sam.pose(v,t);
+      [v.left,v.right]=hold(handle,[0,1.9,0],[0,2.5,0]);
+    } else if(step===9){
+      const back=ease(p,.17,.27), cheer=go('congratulations',.2), hop=.32*Math.abs(sin(6*(s-said('congratulations'))));
+      // Celebrates, glances down at nothing in particular, then holds the look.
+      const over=ease(s,said('space')+.75,said('space')+.95);
+      const dig=.5+.5*sin(9*s);
+      const working={x:-.35,z:-.1,turn:-.35,squat:.35*dig,lean:.15,look:[-.5,.6]};
+      const amazed={...POSES.shrug,x:2.45,z:-.3,turn:-.25,look:[-.7,-.3],brow:1};
+      const happy={...POSES.cheer,x:2.45,z:-.3,y:hop*(1-over),look:[0,-.1]};
+      v=blend(blend(working,amazed,back),happy,cheer);
+      v.look=[v.look[0]*(1-over)-.55*over,v.look[1]*(1-over)+.8*over];
+      shovel.position.set(-1.05+3.9*back,.1+.42*(1-dig)*(1-back),.45-1.4*back);
+      shovel.rotation.z=.32*(1-back)-.12*back;
+      if(back<.5){
+        sam.pose(v,t);
+        [v.left,v.right]=hold(shovel,[0,1.5,0],[0,2.3,0]);
+      }
+    }
+    bed.visible=step===3;
+    ring.visible=step!==3; // a different search, so nothing else to look at
+    if(step===3){
+      balance.scale.setScalar(.6);
+      balance.position.set(-.5+.55*sin(t*1.4),2.15,.5);
+      const springs=s>said('springs');
+      coils.forEach((m,i)=>{
+        m.material=springs&&sin(16*t-Math.floor(i/4)*1.1)>-.2?materials.get(yellow):materials.get(steel);
+        m.position.x=-1.61+.46*Math.floor(i/4)+(springs?.025*sin(50*t+i):0);
+      });
+      patient.pose({look:[-.5*sin(t*1.4),-.5],brow:springs?1:.35,mouth:springs?-.5:0},t+1);
+    }
+    sam.root.visible=step!==8;
+    sam.pose(v,t);
+    // Beads run only once the changing field has "driven" them.
+    const flowing=step===4&&s>said('electricity');
+    current.forEach((m,i)=>{
+      m.visible=flowing;
+      const a=i*2*pi/9+t*3.4;
+      m.position.set(.465*cos(a),.465*sin(a),.15);
+    });
+    if(step===3)echoes[0].visible=false;
+    if(step===4)echoes[0].visible=s>said('now');
+    if(step===6){
+      // Soil and nail answer too, until the comparison sorts them from the gold.
+      const sorted=ease(s,said('differently'),said('apart'));
+      [1,2].forEach(i=>{
+        echoes[i].visible=sorted<.98;
+        echoes[i].scale.multiplyScalar(1-sorted);
+      });
+    }
+    if(step===3)buzz.forEach((m,i)=>m.visible=s>said('buzz')&&sin(10*t-i)>-.83);
+    const close=step===8?ease(s,said('one')-.12,said('one')+.35)*(1-ease(p,.87,.93)):0;
+    tile.visible=pointer.visible=close>.01;
+    signs.forEach(m=>m.visible=close>.6);
+    pointer.visible=close>.6;
+    tile.scale.setScalar(Math.max(.01,close));
+    tiny.pose({...blend(POSES.rest,POSES.shrug,step===8?go('forget'):0),turn:.42},t);
+  }
+  // Shots name a spot on the set. Each beat starts where the last one ended.
+  const wide=[0,.35,0,1];
+  function shots(step){
+    const {seconds}=plan.beats[step], w=cues(plan.beats[step]);
+    const samAt=-.3;
+    return [
+      ()=>[[0,-.4,2,0,1.45],[.75,...wide,1]],
+      ()=>[[0,...wide],[w('technically')-.05,samAt+.15,1.45,.6,1.7,.3]],
+      ()=>[[0,...wide],[w('great')-.2,-.9,.9,1.5,1.7],[w('pure')-.15,.75,.2,1.5,1.45,.6],[w("won't"),...wide,.5]],
+      ()=>[[0,...wide],[w('listened')-.2,1.2,2.5,.5,1.5,.5],[w('small'),1.9,2.4,.5,1.75,.3],[w('bed')-.1,.45,.75,1,1.4,.45]],
+      ()=>[[0,...wide],[w('ring')-.2,-.45,.1,1.5,1.42,.7]],
+      ()=>[[0,...wide],[w("there's"),-1.3,-.6,1.5,1.7]],
+      ()=>[[0,...wide]],
+      ()=>[[0,.6,-.4,1.5,1.6],[w('so')-.2,-1.2,-.5,1.5,1.55],[w("we'd")-.1,-1.5,1.35,1,1.5,.35]],
+      ()=>[[0,...wide]],
+      ()=>[[0,...wide],[w('space')+.75,1.1,.15,1.8,1.45,.9]],
+    ][step]();
+  }
+  function view(step,s){
+    const list=shots(step);
+    if(step&&step!==8&&step!==9){
+      const before=shots(step-1).at(-1).slice(1,5);
+      list.unshift([-1,...before]);
+      list[1]=[0,...list[1].slice(1,5),.45];
+    }
+    const [x,y,z,zoom]=framing(list,s);
+    const spot=land.localToWorld(new T.Vector3(x,y,z));
+    // At wide, keep the authored composition exactly.
+    const f=Math.min(1,(zoom-1)/.35);
+    camera.position.set(spot.x*f,-1.46+(spot.y-1.9/zoom+1.46)*f,23);
+    camera.zoom=zoom;
+    camera.updateProjectionMatrix();
+    labels.forEach(m=>{
+      m.scale.setScalar(1/zoom);m.position.y=6.86/zoom;
+      m.material.opacity=Math.max(0,1-(zoom-1)/.25);
+    });
+  }
   return function draw(step,p,t) {
     const orbit=step===8;
     labels.forEach((m,i)=>m.visible=i===(step===9 && p>.29?10:step));
@@ -248,7 +446,13 @@ export function create(T, renderer, plan) {
     land.scale.setScalar(1-.83*(departure+reentry));
     space.scale.setScalar(.17+.83*ease(p,0,.12)*(1-ease(p,.9,1)));
     probe.visible=step===1;
-    probe.position.set(-2.5+1.19*(ease(p,.26,.38)+ease(p,.59,.71)),1.09-2.94*sin(3*pi*p)**2,1.79);
+    if(step===1){
+      const said=cues(plan.beats[1]), s=p*plan.beats[1].seconds;
+      const [a,b,c]=[said('missed'),said('missed',1),said('technically')];
+      const poke=at=>ease(s,at-.2,at)*(1-ease(s,at+.12,at+.4));
+      const depth=Math.max(poke(a),poke(b),ease(s,c-.25,c-.05));
+      probe.position.set(-2.4+1.05*ease(s,a+.25,b-.12)+1.05*ease(s,b+.25,c-.15),1.09-2.94*depth,1.79);
+    }
     magnet.visible=step===2;
     const lift=ease(p,.32,.61);
     magnet.position.set(-1.18+2.06*ease(p,.58,.93),.21+1.45*lift,1.48);
@@ -287,8 +491,11 @@ export function create(T, renderer, plan) {
     ring.scale.setScalar(1+1.86*intro);
     ring.position.set(1-intro,-1.32+3.53*intro,1.86);
     ring.rotation.y=.29*sin(t*2)+intro*2*pi;
-    glint.scale.setScalar(.53+.45*cos(t*5));
+    glint.scale.setScalar((.53+.45*cos(t*5))*(1-.55*intro));
     glint.rotation.z=t;
+    act(step,p,t);
+    land.updateMatrixWorld(true);
+    view(step,p*plan.beats[step].seconds);
     renderer.render(scene,camera);
   };
 }

@@ -1,4 +1,17 @@
 // A chestnut on a turntable. The exposed rind is exaggerated for legibility.
+import {person, POSES, blend, doubleTake, follow, framing} from './stage.mjs';
+
+// The action was blocked to one read, in seconds. Any other read is mapped onto
+// these words, so a new narrator doesn't leave the burst behind.
+// score.py keeps the same table for the sound effects.
+const BLOCKING=[
+  [4.5,[['peeling',0,2.96]]],
+  [5.7667,[['whole',0,1.52],["it's",0,2.22],['where',0,3.62]]],
+  [7.3,[['steam',0,2.713],['pressure',0,3.613],['burst',0,5.833]]],
+  [8.1,[['rewind',0,.753],['before',0,1.873],['cut',0,3.453],['thin',0,5.333]]],
+  [5.3,[['same',0,.533],['follow',0,1.673],['now',0,2.573]]],
+  [5.3,[['one',0,.433],['second',0,2.273],['easier',0,3.533]]],
+];
 export function create(T, renderer, plan) {
   const {sin,cos,PI:pi} = Math;
   const ease=(f,a,b)=>T.MathUtils.smoothstep(f,a,b);
@@ -182,14 +195,14 @@ export function create(T, renderer, plan) {
   }
   const titles=['Just for peeling?','Uncut','40–60% water','Trapped steam','Rewind','Through both layers',
     'Steam escapes','One slit','Two slits'].map(s=>label(s));
-  label('C H E S T N U T',37,370,true).position.y=7.52;
+  const header=label('C H E S T N U T',37,370,true);
 
   const legs=[];
   for (let j=0;j<2;j++){
     const name=label(j?'skin':'shell',54,170,true);
-    const here=j?[-2.78,4.61,7]:[2.6,4.55,7];
+    const here=j?[4.2,.3,7]:[2.6,4.55,7];
     name.position.set(...here);
-    const a=j?pi:0,b=j?.52:.68;
+    const a=0,b=j?-.12:.68;
     const p=hull(a,b,j?.872:.951);
     const endpoint=new T.Vector3(...p.slice(0,3));
     const bar=mesh(scene,new T.CylinderGeometry(.022,.022,1,8),cream);
@@ -199,7 +212,7 @@ export function create(T, renderer, plan) {
       if(!on)return;
       pin.position.copy(nut.localToWorld(endpoint.clone()));
       pin.position.z=7;
-      const end=new T.Vector3(here[0],here[1]-.36,7);
+      const end=new T.Vector3(here[0]-(j?.1:0),here[1]+(j?.5:-.36),7);
       const axis=end.clone().sub(pin.position);
       bar.scale.y=axis.length();
       bar.position.lerpVectors(pin.position,end,.5);
@@ -239,9 +252,144 @@ export function create(T, renderer, plan) {
     wave.position.set(i*.64,-3.52,3);
     radiants.push(wave);
   }
+  const beats=plan.beats.map((beat,i)=>follow(beat,BLOCKING[i][1],BLOCKING[i][0]));
   const shards=Array.from({length:13},(_,i)=>mesh(nut,new T.DodecahedronGeometry(.23),i%3?rind:skin));
+  // Sam stands on the screen plane, so the nut can grow without losing them.
+  const SIZE=2.2, GROUND=-4.35, HIP=.42;
+  const sam=person(T,{shirt:0xff6530});
+  const figure=group(scene);
+  figure.add(sam.root);
+  const shadow=mesh(scene,new T.CircleGeometry(1,28),
+    new T.MeshBasicMaterial({color:0x04121a,transparent:true,opacity:.6}));
+  const chip=mesh(figure,new T.DodecahedronGeometry(.075),rind);
+  const shots=[
+    [[0,0,0,0,1]],
+    [[0,0,0,0,1]],
+    [[0,0,0,0,1],[3.6,.3,.35,0,1.14,2.1],[5.82,0,0,0,1,.16]],
+    [[0,0,0,0,1],[3.0,1.3,.5,0,1.3,.8]],
+    [[0,1.3,.5,0,1.3],[.05,0,0,0,1,.7],[1.62,1.3,.5,0,1.3,.8]],
+    [[0,1.3,.5,0,1.3],[.05,-.2,.25,0,1.15,1]],
+  ];
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  // The lower flap tip in nut space. Sam pulls it twice: once with one slit,
+  // which does nothing, and once with two.
+  function flapTip(lift){
+    const v=hull(0,center-span*1.57*lift);
+    v[2]+=lift*1.72;
+    return new T.Vector3(...v.slice(0,3));
+  }
+  const curlAt=s=>.92*ease(s,3.42,4.77);
+  const LEAP=.93, GRAB=1.35;
+  function tugAt(s){
+    const first=ease(s,GRAB,GRAB+.1)*(1-ease(s,2.02,2.14))*(.55+.45*sin(27*(s-GRAB)));
+    return first+.9*ease(s,3.24,3.4)*(1-ease(s,4.4,4.8));
+  }
+  // Body pose in stage units. Offsets are from Sam's usual spot.
+  function acting(step,s){
+    const {starts,seconds,caption}=plan.beats[step];
+    const said=i=>beats[step](starts?starts[i]:seconds*i/caption.split(' ').length);
+    const go=(i,d=.22,wait=0)=>ease(s,said(i)+wait,said(i)+wait+d);
+    const up=[-.75,-.8], camera=[.1,-.02];
+    const watch={...POSES.rest,turn:-.55,look:up,brow:.1,mouth:0};
+    const wary={...watch,x:.42,lean:-.12,turn:-.6,brow:.5,mouth:-.35,left:[.07,.58,.17],right:[-.07,.55,.17]};
+    if(step===0){
+      const inspect={...POSES.think,turn:-.55,look:up};
+      return blend(inspect,{...POSES.shrug,look:camera},go(9,.18));
+    }
+    if(step===1){
+      const lean={...watch,lean:.2,look:[-.6,-.9],brow:.8,mouth:-.1,left:[.16,.42,.2],right:[-.16,.42,.2]};
+      const puzzled={...POSES.think,turn:-.45,look:[-.6,-.7],tilt:-.13};
+      const v=blend(blend(watch,lean,ease(s,1.35,1.8)),puzzled,go(8));
+      return blend(v,{...puzzled,turn:0,look:camera,mouth:-.2},go(12,.18,.35));
+    }
+    if(step===2){
+      const sway=.025*sin(s*9);
+      const warm={turn:-1.05,look:[0,.25],mouth:1,brow:.3,left:[.1,.55+sway,.33],right:[-.1,.55-sway,.33]};
+      const glance={...warm,look:[.15,-.85],mouth:.4};
+      const alarm={...warm,lean:-.2,look:[.15,-.95],mouth:-.9,brow:1,left:[.24,.72,.16],right:[-.24,.72,.16],raise:.05};
+      const v=blend(blend(watch,warm,ease(s,.6,1.3)),glance,ease(s,3.75,3.95)*(1-ease(s,4.35,4.55)));
+      return blend(v,alarm,doubleTake(s,4.75));
+    }
+    if(step===3){
+      const v=blend({...watch,brow:1,mouth:-.5},wary,ease(s,1.75,2.25));
+      v.y=.05*Math.abs(sin(clamp((s-1.75)/.5)*2*pi));
+      return v;
+    }
+    if(step===4){
+      const duck={x:.42,turn:-.4,squat:1,look:[0,.9],brow:-1,mouth:-1,left:[.1,.72,.12],right:[-.1,.72,.12]};
+      const peek={...duck,squat:.6,look:[-.6,-.75],brow:1,mouth:-.2,left:[.17,.7,.15]};
+      const bask={x:.3,turn:-.25,lean:-.1,look:[-.35,-.75],brow:.6,mouth:1,left:[.15,.42,-.1],right:[-.15,.42,-.1],tilt:.05*sin(s*3)};
+      return blend(blend(blend(wary,duck,ease(s,.55,.75)),peek,go(5)),bask,go(7,.4));
+    }
+    const ready={...watch,x:.1,mouth:.3,brow:.3};
+    const crouch={...ready,squat:.7,left:[.2,.3,-.12],right:[-.2,.3,-.12]};
+    const tug=tugAt(s), hand=1+.1*tug, kick=.05*sin(s*11);
+    const hang={turn:0,look:[0,-.45],brow:.2,mouth:0,
+      left:[.06,hand,.04],right:[-.06,hand,.04],leftFoot:[.1,.05+kick,.04],rightFoot:[-.1,.05-kick,-.02]};
+    const strain={...hang,look:[0,-.6],brow:-1,mouth:-1,leftFoot:[.16,.24,-.1],rightFoot:[-.16,.24,-.1]};
+    let on=blend(hang,strain,ease(s,GRAB,GRAB+.12));
+    // Defeated look to camera, then a look up as the second slit arrives.
+    on=blend(on,{...hang,look:camera,mouth:-.25},ease(s,1.98,2.12));
+    on=blend(on,{...hang,look:[.25,-.75],brow:1},ease(s,2.38,2.5));
+    on=blend(on,strain,ease(s,3.2,3.35));
+    on=blend(on,{...hang,look:camera,mouth:1,brow:1},ease(s,4.25,4.45));
+    return blend(blend(ready,crouch,ease(s,.55,.8)),on,ease(s,LEAP,GRAB-.05));
+  }
+  function stage(step,s,t){
+    const [cx,cy,,zoom]=framing(shots[step],s);
+    camera.position.set(cx,cy,24);
+    camera.zoom=zoom;
+    camera.updateProjectionMatrix();
+    for(const [m,y] of [...titles.map(m=>[m,6.37]),[header,7.52]]){
+      m.position.set(cx,cy+y/zoom,9);
+      m.scale.setScalar(1/zoom);
+    }
+    // Heat stays under the nut and above the captions at any zoom.
+    radiants.forEach((m,i)=>{
+      m.position.set(cx+(i-4)*.64/zoom,cy-(3.52+1.7*(zoom-1))/zoom,3);
+      m.scale.x=1/zoom;m.scale.y/=zoom;
+    });
+    let v=acting(step,s);
+    if(step)v=blend(acting(step-1,BLOCKING[step-1][0]),v,ease(s,0,.3));
+    // One fall, played forward in the burst and backward in the rewind.
+    const fall=step===2?clamp((s-5.88)/.72):step===3?1-clamp((s-.72)/.72):0;
+    const plop=step===2?clamp((s-6.6)/.3):step===3?1-clamp((s-.42)/.3):0;
+    if(fall>0){
+      const kick=.035*sin(t*13)*ease(fall,.9,1);
+      const flat={turn:-pi/2,look:[.95*ease(plop,.8,1),0],brow:1,mouth:-.4,
+        left:[.33,.74,-.03],right:[-.33,.74,-.03],leftFoot:[.08,.62+kick,.36],rightFoot:[-.08,.44-kick,.42]};
+      v=blend(v,flat,fall*3);
+    }
+    const {x,y}=v;
+    sam.pose({...v,x:0,y:-HIP,z:0},t);
+    const px=3.35+x-.28*fall;
+    const hip=(HIP-.31*ease(fall,.55,1))*SIZE+y*SIZE+1.25*sin(pi*fall);
+    const world=new T.Vector3(cx+px/zoom,cy+(GROUND+hip)/zoom,8);
+    let size=SIZE/zoom;
+    const leap=step===5?clamp((s-LEAP)/(GRAB-LEAP)):0;
+    if(leap>0){
+      nut.updateMatrixWorld(true);
+      const tip=nut.localToWorld(flapTip(curlAt(s)));
+      // Small enough up there that both cuts stay in view.
+      const small=SIZE*.66;
+      size+=(small-size)*leap;
+      const grip=1+.1*tugAt(s)-HIP;
+      world.lerp(new T.Vector3(tip.x,tip.y-grip*small+.03,8),leap*(2-leap));
+      world.y+=1.1*sin(pi*leap)*(1-leap);
+    }
+    figure.position.copy(world);
+    figure.scale.setScalar(size);
+    figure.rotation.z=-2.5*pi*fall;
+    // In the figure's frame, up is -x while Sam is flat on their back.
+    chip.visible=plop>0&&fall>=1;
+    chip.position.set(-(.17+1.6*(1-plop)**1.5),.2,0);
+    chip.rotation.set(plop*5,1,plop*3);
+    shadow.visible=leap<1;
+    shadow.position.set(cx+(px+.35*fall)/zoom,cy+(GROUND+.02)/zoom,7);
+    shadow.scale.set((.5+.45*fall)*(1-leap)/zoom+.001,.1/zoom,1);
+  }
   return function draw(step,p,t){
-    const second=p*plan.beats[step].seconds;
+    const second=beats[step](p*plan.beats[step].seconds);
     const f=(a,b)=>ease(second,a,b);
     let title=0,open=0,angle=0,damp=0,burn=0,pressure=0,pop=0,cut=0,curl=0,first=0,next=0,blow=0;
     switch(step){
@@ -251,10 +399,10 @@ export function create(T, renderer, plan) {
         angle=-.47+.75*p;
         break;
       case 1:
-        title=second<2.3?1:2;
-        first=next=1-f(.1,.76);
-        open=f(1.29,2.81);
-        damp=f(2.32,3.17);
+        title=second<.42?0:second<2.3?1:2;
+        first=next=1-f(.02,.4);
+        open=f(1.75,3.05);
+        damp=f(2.62,3.3);
         angle=.28*(1-open);
         break;
       case 2:
@@ -278,7 +426,7 @@ export function create(T, renderer, plan) {
       case 5:
         title=second<2.19?7:8;
         open=1-f(0,1.22);cut=2*open;
-        first=1;next=f(2.19,2.61);curl=.92*f(3.42,4.77);
+        first=1;next=f(2.19,2.61);curl=curlAt(second);
         angle=-.75*f(1.04,4.95);
         break;
     }
@@ -343,6 +491,7 @@ export function create(T, renderer, plan) {
       tail.rotation.z=t*4+i;
       tail.rotation.x=-.14*(i-1);
     });
+    stage(step,second,t);
     renderer.render(scene,camera);
   };
 }

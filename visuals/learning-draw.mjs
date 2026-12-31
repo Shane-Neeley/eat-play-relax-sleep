@@ -14,9 +14,11 @@ try {
   ctx.lineJoin='round';
   ctx.strokeStyle='#080b18';
   ctx.fillStyle='white';
-  let n=0, cue=0;
+  let n=0, cue=0, sent=0;
+  const only=plan.only && new Set(plan.only);
   for (const [step,frames] of plan.beat_frames.entries()) {
     for(let i=0;i<frames;i++,n++) {
+      if(only && !only.has(n)) continue;
       draw(step,i/frames,n/30);
       if(renderer.getContext().isContextLost()) throw Error('Lost WebGL context');
       ctx.drawImage(renderer.domElement,0,0);
@@ -32,7 +34,7 @@ try {
       ctx.strokeText(credit,515,1605,850);
       ctx.fillText(credit,515,1605,850);
       const body=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.97));
-      if(!(await fetch(String(n),{method:'POST',body})).ok) throw Error('Frame rejected');
+      if(!(await fetch(String(sent++),{method:'POST',body})).ok) throw Error('Frame rejected');
     }
   }
 } catch (e) {

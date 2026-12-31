@@ -34,6 +34,30 @@ def add_parser(commands):
         "--mix", type=Path, help="Cleared soundtrack WAV, otherwise a silent draft"
     )
     render.add_argument("--out", type=Path, required=True)
+    peek = actions.add_parser(
+        "peek", help="Draw a contact sheet of a Three.js scene without a full render"
+    )
+    peek.add_argument("plan", type=Path)
+    peek.add_argument("--scenes", required=True, type=Path, help="Trusted .mjs")
+    peek.add_argument("--out", type=Path, required=True, help="New .png")
+    peek.add_argument("--every", type=float, default=1.5, help="Seconds between frames")
+    peek.add_argument("--start", type=float, default=0)
+    peek.add_argument("--end", type=float)
+    peek.add_argument("--width", type=int, default=270, help="Pixels per frame")
+    fit = actions.add_parser(
+        "fit", help="Set the frame clock from spoken takes, one audio file per beat"
+    )
+    fit.add_argument("plan", type=Path)
+    fit.add_argument("--takes", type=Path, required=True, help="Folder, in name order")
+    fit.add_argument("--out", type=Path, required=True, help="Fresh directory")
+    fit.add_argument("--whisper", help="Local openai-whisper executable for word timing")
+    fit.add_argument("--model", default="small.en")
+    mix = actions.add_parser("mix", help="Duck music and effects under a voice stem")
+    mix.add_argument("--voice", type=Path, required=True)
+    mix.add_argument("--bed", type=Path, action="append", required=True, help="Repeatable")
+    mix.add_argument("--out", type=Path, required=True)
+    mix.add_argument("--lufs", type=float, default=-14.0)
+    mix.add_argument("--no-duck", action="store_true")
 
 
 def _phrases(beat, frames):
@@ -98,14 +122,27 @@ def clock(plan):
     names = [explainer._text(b, "role", "beat") for b in plan["beats"]]
     if any(not name.isalpha() for name in names):
         raise ValueError("Use one role per beat")
-    roles = " ".join(names)
-    if not re.fullmatch(
-        r"hook attempt (?:failure fix (?:retest )?)*failure fix retest (?:failure )?landing",
-        roles,
-    ):
-        raise ValueError(
-            "Expected hook attempt failure fix retest landing, with optional additional failure/fix pairs or final limitation"
-        )
+    shape = plan.get("shape", "fix")
+    if shape == "fix":
+        if not re.fullmatch(
+            r"hook attempt (?:failure fix (?:retest )?)*failure fix retest (?:failure )?landing",
+            " ".join(names),
+        ):
+            raise ValueError(
+                "Expected hook attempt failure fix retest landing, with optional additional failure/fix pairs or final limitation. Set \"shape\": \"open\" for another story"
+            )
+    elif shape == "open":
+        # Other forms are welcome, but something must overturn the first guess.
+        if (
+            names[0] != "hook"
+            or names[-1] != "landing"
+            or not {"failure", "turn"} & set(names[1:-1])
+        ):
+            raise ValueError(
+                "An open shape needs a hook first, a landing last and a failure or turn between them"
+            )
+    else:
+        raise ValueError('shape must be "fix" or "open"')
     cues = []
     offset = 0
     pace = []
@@ -199,7 +236,54 @@ def picture(scene, data, target):
                 artist.kill()
 
 
+def peek(args):
+    plan = json.loads(args.plan.read_text(encoding="utf-8"))
+    report = clock(plan)
+    if args.scenes.suffix != ".mjs" or args.out.suffix != ".png":
+        raise ValueError("peek draws a .mjs scene to a .png sheet")
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    end = report["frames"] if args.end is None else min(report["frames"], round(args.end * FPS))
+    only = list(range(max(0, round(args.start * FPS)), end, max(1, round(args.every * FPS))))
+    if not 0 < len(only) <= 120 or not 60 <= args.width <= 1080:
+        raise ValueError("Choose 1 to 120 frames, 60 to 1080 pixels wide")
+    columns = min(len(only), 10)
+    runner = Path(__file__).resolve().parents[2] / "visuals" / "learning-render.mjs"
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        data = Path(folder) / "clock.json"
+        data.write_text(json.dumps({**plan, **report, "only": only}), encoding="utf-8")
+        frames = subprocess.run(
+            ["node", str(runner), str(data), str(args.scenes.resolve(strict=True))],
+            stdout=subprocess.PIPE,
+            check=True,
+        ).stdout
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-n", "-f", "image2pipe", "-c:v", "mjpeg", "-i", "pipe:0",
+            "-vf", f"scale={args.width}:-2,tile={columns}x{-(-len(only) // columns)}",
+            "-frames:v", "1", str(args.out),
+        ],
+        input=frames,
+        check=True,
+    )
+    return {"sheet": str(args.out), "seconds": [round(n / FPS, 2) for n in only]}
+
+
 def run(args):
+    if args.learning_command == "peek":
+        return peek(args)
+    if args.learning_command in ("fit", "mix"):
+        from . import learning_voice
+
+        if args.learning_command == "mix":
+            return learning_voice.mix(
+                args.voice, args.bed, args.out, args.lufs, not args.no_duck
+            )
+        return learning_voice.fit(
+            json.loads(args.plan.read_text(encoding="utf-8")),
+            args.takes, args.out, args.whisper, args.model,
+        )
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     report = clock(plan)
     if args.learning_command == "check":

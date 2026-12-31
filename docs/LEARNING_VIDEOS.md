@@ -14,6 +14,21 @@ This is the teaching move to borrow from David Macaulay's *The Way Things Work*.
 
 Use the directness of the references. Keep the narration, diagrams and score original. A photographed machine may supply dimensions or relationships without supplying reusable footage. These visual observations don't identify the creators' tools or narrators.
 
+## People and camera
+
+[`visuals/learning-stage.mjs`](../visuals/learning-stage.mjs) is served to every Three.js scene as `./stage.mjs`.
+
+- `person(THREE, colors)` returns a one-unit-tall character with `root`, `pose(values, seconds)` and `reach(prop, x, y, z)`. Scale the root to fit the set. `POSES` has rest, shrug, cheer, think and slump. `blend` moves between them. `doubleTake` times a look back.
+- `cues(beat)` returns `said(word, nth)`, the second a word is spoken. A new take carries the action with it. A rewrite that drops the word stops the render, so nothing drifts quietly.
+- `follow(beat, marks, seconds)` maps action blocked in fixed seconds onto a new read. Mark the words that matter, as the chestnut does, and the burst still lands on “burst”.
+- `framing(shots, seconds)` eases through a list of `[second, x, y, z, zoom, move]`.
+
+Give the character a job in the explanation. In the metal film they pogo on the probe, look pleased with a clod of dirt and celebrate a meteorite while the ring sits under their feet. The viewer has known where it is since the first shot, so nobody needs to say it. In the turbo film they run on the shaft like a log-roller until the boost gets away from them. In the chestnut film the same tug fails on one slit and works on two.
+
+Watch what the popular ones do, then make your own. In [the coffee train](https://x.com/Nail_Beth/status/2138288018221936763) someone wants to hand a friend a coffee between two towers. Nearly every step starts with “so” or “but”. No part is named before it's needed. The lid caught at the start goes on the cup at the end. In [Why Pigeons Bob Their Heads](https://www.youtube.com/shorts/1ARd_Ap53xc) the pigeon goes on a treadmill, so one thing changes and the answer shows. Both push the camera in on the part that matters. A single wide shot reads as a diagram.
+
+Letting people try before they're told has support in classrooms. A [review of 53 studies](https://www.research-collection.ethz.ch/entities/publication/087241d3-ca0e-469e-a7f3-df9c122e2585) found a moderate benefit for problem solving before instruction. Those were lessons rather than one-minute videos. Treat it as a reason to pause after the question. It doesn't prove a film teaches.
+
 ## Make a first cut
 
 From a source checkout with Python 3.11+, the check needs only the standard library. Rendering needs FFmpeg with libx264 and ffprobe. For 3D use Node 22, the locked [visuals](../visuals/package.json) dependencies (`npm ci --prefix visuals` for a new environment) and Chrome or Chromium with WebGL2. Set `CHROME_BIN` if necessary. For 2D use Pillow 11+. The example scores use NumPy. Use existing environments on a managed machine. No model, API key or personal recording is required.
@@ -29,7 +44,14 @@ python3 examples/learning/score.py "$topic" "$work/audio"
   --mix "$work/audio/mix.wav" --out "$work/take-1"
 ```
 
-Use a new destination per attempt. Open `board.html#preview` for a silent timing board. Its text cards cannot verify motion. Inspect `take-1/film.mp4`, `still.png`, `captions.srt`, `sources.txt` and the saved plan. The example command scores the film without narration. Omit `--mix` for a silent draft. Use `topic=turbo` or `topic=chestnut` for the other films. Both also take `--scenes "$demo/scenes.py"` for the lighter illustrated version.
+To check gestures and framing without a full render, draw a contact sheet.
+
+```sh
+./scripts/eprs learning peek "$demo/plan.json" --scenes "$demo/scene.mjs" \
+  --every 1.5 --out "$work/sheet.png"
+```
+
+`--start`, `--end` and `--width` zoom in on a moment. Use a new destination per attempt. Open `board.html#preview` for a silent timing board. Its text cards cannot verify motion. Inspect `take-1/film.mp4`, `still.png`, `captions.srt`, `sources.txt` and the saved plan. The example command scores the film without narration. Omit `--mix` for a silent draft. Use `topic=turbo` or `topic=chestnut` for the other films. Both also take `--scenes "$demo/scenes.py"` for the lighter illustrated version.
 
 For a new story, author new scenes, captions, music and cues. Use a new ignored folder. Record what the viewer predicts, what visibly contradicts it, the single changed variable, the event to hear and where to hold. Compare opening stills. Check the whole plan with a source in hand before investing in animation. If a board export fails, report that step and inspect the actual scene samples. A local plan check alone proves no artwork was rendered.
 
@@ -38,7 +60,7 @@ For a new story, author new scenes, captions, music and cues. Use a new ignored 
 Use the [explainer plan](EXPLAINERS.md) plus the following fields. The three example directories are executable fixtures.
 
 - Each source has an `id`, HTTP(S) `url`, short `supports` note and optional on-screen `label`. Include the specific figure or page where useful. Keep private notes, personal paths, secrets and unpublished media out. A credit for an actual photo or recording belongs on screen and in the description too.
-- Each beat has `scene`, `caption`, `source`, `seconds` and `role`. The progression is `hook attempt failure fix retest landing`. Repeat failure and fix pairs as needed, with intermediate retests where useful. One final failure can show a remaining limit. For other narrative structures use the ordinary explainer or music pipeline.
+- Each beat has `scene`, `caption`, `source`, `seconds` and `role`. The progression is `hook attempt failure fix retest landing`. Repeat failure and fix pairs as needed, with intermediate retests where useful. One final failure can show a remaining limit. Set the plan's `"shape": "open"` for any other order. It needs a `hook` first, a `landing` last and a `failure` or `turn` between them, because something should overturn the first guess. Not every topic is a repair. A channel of identical arcs is dull, and YouTube's [monetization policy](https://support.google.com/youtube/answer/1311392) covers repetitive, template-made uploads.
 - Optional `starts` gives one beat-relative onset in seconds per whitespace-separated word, strictly increasing at 30 fps. The first phrase shows from frame zero of the beat, the last holds to its end. Optional `phrases` is an array of strings that must read back as the exact script. Without it the renderer groups up to three words. Check the pace report, especially orphan words and premature answers. Missing starts yield estimates. Align them again after changing a take.
 - In a trusted, self-contained `.mjs` file export `create(THREE, renderer, plan)`. Return a function `draw(step, progress, seconds)` that calls `renderer.render(scene, camera)`. Step is zero-based, progress runs from zero to just below one and seconds is absolute. Use a stable seed and this clock. The local server exposes the selected module, checked clock, player and Three.js modules on a temporary loopback address. It uses a fresh, muted browser profile.
 - Alternatively, a trusted `.py` file defines `frames(plan)` yielding 1080 × 1920 RGB Pillow images. Write exactly `round(beat["seconds"] * 30)` frames per beat. Leave the bottom 29 percent for captions, source and player controls. Both scene types execute code. Review them first. Only the explicit CLI flag selects code.
@@ -46,11 +68,20 @@ Use the [explainer plan](EXPLAINERS.md) plus the following fields. The three exa
 
 ### Voice, score and mix
 
-Cast for this question. Compare the same opening and payoff at matched levels. Try a dry conversational read, a patient guide or a curious newcomer. Give the quieter question room to land. Check names, numbers, the beat before a joke, speaker continuity and the last consonant. Choose the take that makes the listener want to see the next move. A requested performer stays pinned. Keep other casting open across episodes.
+Cast for this question. Compare the same opening and payoff at matched levels. Try a dry conversational read, a patient guide or a curious newcomer. Give the quieter question room to land. Check names, numbers, the beat before a joke, speaker continuity and the last consonant. Choose the take that makes the listener want to see the next move. A requested performer stays pinned. Keep other casting open across episodes. A small voice model can come back as a different narrator on the next line. Compare the pitch of the lines side by side. If it wanders, use its best line as the reference for the whole script.
 
 Use a cleared microphone recording or a [local voice](VOICE_POLICY.md). The optional [Qwen runner](../scripts/qwen3_tts_voice.py) supports preset speakers, designed voices and explicitly consented local references. Some small checkpoints ignore style prompts. Verify the audible result. Save raw takes, chosen settings, license and consent privately. No private references in the public examples. Separate script personality from audio identity.
 
-Record or render a cue per beat, compare against a continuous take, then set each duration from the actual read plus any intentional silence. Place each cue at the sum of preceding frame counts divided by 30. For these examples add `--voice path/to/voice.wav` to the score command with a 48 kHz mono PCM16 voice stem exactly 1,600 samples per video frame. It writes separate music, effects and mix WAVs. For your own arrangement use any cleared mixed WAV that fits the film. For a picture-only revision use the same mix. For a sound-only revision use `explainer assemble-picture` with the first cut as picture and the replacement mix as voice.
+Record or render one file per beat, named in order, and let the read set the clock.
+
+```sh
+./scripts/eprs learning fit "$demo/plan.json" --takes takes/ --out "$work/timed" \
+  --whisper whisper
+./scripts/eprs learning mix --voice "$work/timed/voice.wav" \
+  --bed "$work/audio/score.wav" --bed "$work/audio/effects.wav" --out "$work/mix.wav"
+```
+
+`fit` levels each take, sizes the beats, times the words and writes a new plan. Add `"hold": 1.2` to a beat for quiet after a question or joke. Words in `listen_for` differ between the caption and the transcript, so listen there first. `mix` ducks the beds under the voice at -14 LUFS. Neither command has listened to anything. Place each cue at the sum of preceding frame counts divided by 30. For these examples add `--voice path/to/voice.wav` to the score command with a 48 kHz mono PCM16 voice stem exactly 1,600 samples per video frame. It writes separate music, effects and mix WAVs. For your own arrangement use any cleared mixed WAV that fits the film. For a picture-only revision use the same mix. For a sound-only revision use `explainer assemble-picture` with the first cut as picture and the replacement mix as voice.
 
 Use a blind transcript to spot slips, then listen. A transcription can silently skip an unwanted breath or groan. Audit substitutions like “whole” and “hole”, dates, dropped contractions and hyphenated words before copying word timings. A detector beep, the shell cracking or a change in rotor pitch should be heard at the event. Let the music stop for the failed attempt. Bring one recognizable phrase back with the new result. Keep a new score's creative choices in the [producer workflow](PRODUCER.md).
 

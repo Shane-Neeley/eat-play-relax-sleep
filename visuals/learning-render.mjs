@@ -19,13 +19,15 @@ const base = '/' + randomUUID() + '/';
 const files = new Map([
   ['', ['text/html', '<!doctype html><meta charset="utf-8"><script type=module src="draw.js"></script>']],
   ['draw.js', ['text/javascript', await readFile(new URL('./learning-draw.mjs', import.meta.url))]],
+  ['stage.mjs', ['text/javascript', await readFile(new URL('./learning-stage.mjs', import.meta.url))]],
   ['clock', ['application/json', await readFile(clock)]],
   ['scene.mjs', ['text/javascript', await readFile(scene)]],
 ]);
 for (const file of ['three.module.js','three.core.js']) {
   files.set(file, ['text/javascript', await readFile(new URL('./node_modules/three/build/'+file, import.meta.url))]);
 }
-const total = JSON.parse(files.get('clock')[1]).frames;
+const plan = JSON.parse(files.get('clock')[1]);
+const total = plan.only?.length ?? plan.frames;
 let browser, timer, done, fail, origin, count = 0;
 const finished = new Promise((resolve,reject) => { done=resolve; fail=reject; });
 function reset() {
