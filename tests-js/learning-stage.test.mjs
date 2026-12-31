@@ -20,6 +20,11 @@ test('blocked action lands on the same word in a slower or faster read', () => {
   for (let s = 0; s <= 4; s += 1 / 30) { assert.ok(at(s) > last); last = at(s); }
 });
 
+test('a mark can wait for the word to finish', () => {
+  const at = follow(beat, [['burst', 0, 6, .5]], 7);
+  assert.ok(Math.abs(at(2.5) - 6) < 1e-9);
+});
+
 test('marks out of spoken order are an error', () => {
   assert.throws(() => follow(beat, [['burst', 0, 2], ['pressure', 0, 3]], 7), /spoken order/);
 });

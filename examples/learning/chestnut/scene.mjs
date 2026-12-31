@@ -7,7 +7,7 @@ import {person, POSES, blend, doubleTake, follow, framing} from './stage.mjs';
 const BLOCKING=[
   [4.5,[['peeling',0,2.96]]],
   [5.7667,[['whole',0,1.52],["it's",0,2.22],['where',0,3.62]]],
-  [7.3,[['steam',0,2.713],['pressure',0,3.613],['burst',0,5.833]]],
+  [7.3,[['steam',0,2.713],['pressure',0,3.613],['burst',0,5.833,.52]]],
   [8.1,[['rewind',0,.753],['before',0,1.873],['cut',0,3.453],['thin',0,5.333]]],
   [5.3,[['same',0,.533],['follow',0,1.673],['now',0,2.573]]],
   [5.3,[['one',0,.433],['second',0,2.273],['easier',0,3.533]]],

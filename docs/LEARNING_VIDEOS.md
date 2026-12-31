@@ -20,7 +20,7 @@ Use the directness of the references. Keep the narration, diagrams and score ori
 
 - `person(THREE, colors)` returns a one-unit-tall character with `root`, `pose(values, seconds)`, `reach(prop, x, y, z)` for holding things and `hand(side)` for tying a string to them. Scale the root to fit the set. `POSES` has rest, shrug, cheer, think and slump. `blend` moves between them. `doubleTake` times a look back.
 - `cues(beat)` returns `said(word, nth)`, the second a word is spoken. A new take carries the action with it. A rewrite that drops the word stops the render, so nothing drifts quietly.
-- `follow(beat, marks, seconds)` maps action blocked in fixed seconds onto a new read. Mark the words that matter, as the chestnut does, and the burst still lands on “burst”.
+- `follow(beat, marks, seconds)` maps action blocked in fixed seconds onto a new read. Mark the words that matter, as the chestnut does, and the burst still follows “burst”. A mark can wait a moment after its word. A bang under the word that names it gets lost, so give it the silence.
 - `framing(shots, seconds)` eases through a list of `[second, x, y, z, zoom, move]`.
 
 Give the character a job in the explanation. In the metal film they pogo on the probe, look pleased with a clod of dirt and celebrate a meteorite while the ring sits under their feet. The viewer has known where it is since the first shot, so nobody needs to say it. In the turbo film they run on the shaft like a log-roller until the boost gets away from them. In the chestnut film the same tug fails on one slit and works on two.

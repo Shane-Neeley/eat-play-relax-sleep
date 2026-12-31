@@ -53,10 +53,11 @@ export function cues(beat) {
 // Follow a shot list. Each shot is [seconds, x, y, z, zoom, move = .4], sorted by
 // time, and eases in from wherever the camera was. Same clock, same frame.
 // Action timed to one read, replayed at the pace of another. Marks are
-// [word, nth, authored second]. Returns film seconds -> authored seconds.
+// [word, nth, authored second, wait]. Wait is seconds after the word starts,
+// so a bang can land once the line is out of its way. Returns film seconds -> authored seconds.
 export function follow(beat, marks, authored) {
   const said = cues(beat);
-  const knots = [[0, 0], ...marks.map(([word, nth, at]) => [said(word, nth), at]), [beat.seconds, authored]];
+  const knots = [[0, 0], ...marks.map(([word, nth, at, wait = 0]) => [said(word, nth) + wait, at]), [beat.seconds, authored]];
   if (knots.some((k, i) => i && (k[0] <= knots[i - 1][0] || k[1] <= knots[i - 1][1])))
     throw new Error(`Marks must be in spoken order: ${beat.scene}`);
   return seconds => {

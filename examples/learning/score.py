@@ -10,11 +10,12 @@ import numpy as np
 RATE = 48000
 TAU = 2 * np.pi
 # Words the chestnut effects are pinned to, with the second each was said in the
-# read they were placed against. Same table as BLOCKING in chestnut/scene.mjs.
+# read they were placed against. A third number waits that long after the word.
+# The burst does, because the narrator would drown it out. Same table as BLOCKING in chestnut/scene.mjs.
 CHESTNUT = [
     (4.5, [("peeling", 2.96)]),
     (5.7667, [("whole", 1.52), ("its", 2.22), ("where", 3.62)]),
-    (7.3, [("steam", 2.713), ("pressure", 3.613), ("burst", 5.833)]),
+    (7.3, [("steam", 2.713), ("pressure", 3.613), ("burst", 5.833, 0.52)]),
     (8.1, [("rewind", 0.753), ("before", 1.873), ("cut", 3.453), ("thin", 5.333)]),
     (5.3, [("same", 0.533), ("follow", 1.673), ("now", 2.573)]),
     (5.3, [("one", 0.433), ("second", 2.273), ("easier", 3.533)]),
@@ -52,9 +53,9 @@ def score(topic, plan, out, voice=None, sketch=False):
 
     def cue(step, at):
         length, marks = CHESTNUT[step]
-        spoken = [said(step, word) - starts[step] for word, _ in marks]
+        spoken = [said(step, m[0]) - starts[step] + sum(m[2:]) for m in marks]
         return starts[step] + np.interp(
-            at, [0, *(t for _, t in marks), length], [0, *spoken, lengths[step] / 30]
+            at, [0, *(m[1] for m in marks), length], [0, *spoken, lengths[step] / 30]
         )
 
     def times(d):
