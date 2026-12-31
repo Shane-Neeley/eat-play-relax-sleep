@@ -109,8 +109,9 @@ class FitAndMixTests(unittest.TestCase):
         out = self.root / "mix.wav"
         mix(voice, [bed], out)
         # The 24-bit mix has an extensible header, which Python 3.11's wave can't read.
-        stream = probe(out)["streams"][0]
-        self.assertEqual((stream["duration_ts"], stream["channels"]), (4 * RATE, 2))
+        info = probe(out)
+        self.assertEqual(float(info["format"]["duration"]) * RATE, 4 * RATE)
+        self.assertEqual(info["streams"][0]["channels"], 2)
         with self.assertRaises(FileExistsError):
             mix(voice, [bed], out)
 
