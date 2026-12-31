@@ -9,6 +9,7 @@ import wave
 import numpy as np
 
 from eprs.learning_voice import RATE, SAMPLES, after_pauses, fit, match_starts, mix
+from eprs.system import probe
 
 
 def tone(path, seconds, volume=0.2):
@@ -107,8 +108,9 @@ class FitAndMixTests(unittest.TestCase):
         tone(bed, 6, 0.05)
         out = self.root / "mix.wav"
         mix(voice, [bed], out)
-        with wave.open(str(out)) as f:
-            self.assertEqual((f.getnframes(), f.getnchannels()), (4 * RATE, 2))
+        # The 24-bit mix has an extensible header, which Python 3.11's wave can't read.
+        stream = probe(out)["streams"][0]
+        self.assertEqual((stream["duration_ts"], stream["channels"]), (4 * RATE, 2))
         with self.assertRaises(FileExistsError):
             mix(voice, [bed], out)
 
